@@ -1,61 +1,50 @@
 <!DOCTYPE html><html lang="en" class="dark"><head><meta charset="utf-8"><title>Koi window switcher</title>
 <link rel="stylesheet" href="koi.css">
 <style>
-/* Koi 2.1's window switcher, in Lumen's design language: one centred sheet of painted liquid glass (no live blur),
-   a grid of window cards that wraps for many windows, and ONE selection rim that glides from card to card on a
-   jelly spring. Everything that moves is transform or opacity, driven by KoiSpring, and the spring loop sleeps the
-   moment it settles, so nothing runs while the panel is closed or still.
+/* Koi's window switcher, Maison (2.2): one centred sheet of paper (ink at night) with a hairline and one soft shadow,
+   a grid of window cards that wraps for many windows, and ONE selection ring in the accent that glides from card to
+   card on a jelly spring. Everything that moves is transform or opacity, driven by KoiSpring, and the spring loop
+   sleeps the moment it settles, so nothing runs while the panel is closed or still.
    The window is created hidden at startup and kept warm (backgroundThrottling off), like the fan. */
 html,body{height:100%;background:transparent;overflow:hidden}
 body{display:grid;place-items:center}
-.panel{position:relative;border-radius:34px;padding:22px 22px 16px;opacity:0;will-change:transform,opacity;max-width:calc(100vw - 60px)}
-.panel::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:8;background:var(--sheen)}
-.pools{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:0}
-.pools i{position:absolute;border-radius:50%}
-.pools i:nth-child(1){left:-12%;top:-40%;width:60%;height:110%;background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 34%,transparent),transparent)}
-.pools i:nth-child(2){right:-10%;bottom:-50%;width:60%;height:120%;background:radial-gradient(closest-side,color-mix(in srgb,var(--c-pink) 24%,transparent),transparent)}
-.pools i:nth-child(3){left:35%;top:-60%;width:40%;height:100%;background:radial-gradient(closest-side,color-mix(in srgb,var(--c-cyan) 22%,transparent),transparent)}
-:root:not(.dark) .pools i{opacity:.6}
+.panel{position:relative;border-radius:14px;padding:22px 22px 14px;opacity:0;will-change:transform,opacity;max-width:calc(100vw - 60px)}
+.pools{display:none}
 .vp{position:relative;z-index:2;overflow:hidden;border-radius:22px;padding:14px;margin:-14px}
 .grid{position:relative;will-change:transform}
 .tile{position:absolute;left:0;top:0;cursor:default}
-.card{position:absolute;inset:0;border-radius:22px;padding:10px 10px 0;will-change:transform;transform-origin:50% 50%;
-  background:linear-gradient(180deg,rgba(255,255,255,.66),rgba(255,255,255,.34));box-shadow:inset 0 1px 0 #fff,inset 0 0 0 1px var(--line),0 10px 26px -14px rgba(14,18,40,.35)}
-.dark .card{background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.03));box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 0 0 1px rgba(255,255,255,.07),0 14px 30px -16px rgba(0,0,0,.7)}
+.card{position:absolute;inset:0;border-radius:9px;padding:10px 10px 0;will-change:transform;transform-origin:50% 50%;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line)}
+
 .head{display:flex;align-items:center;gap:8px;height:26px;margin-bottom:8px;padding:0 2px}
 .head img{width:22px;height:22px;flex:none;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25))}
-.head .mono{width:22px;height:22px;flex:none;border-radius:7px;display:grid;place-items:center;font:850 12px/1 var(--display);color:#fff;background:var(--nova)}
-.head b{flex:1;min-width:0;font:760 13px/1.15 var(--display);letter-spacing:-.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tag{flex:none;font:800 9.5px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;padding:5px 7px;border-radius:999px;color:var(--fg2);background:color-mix(in srgb,var(--fg) 8%,transparent)}
-.shot{position:relative;border-radius:14px;overflow:hidden;display:grid;place-items:center;isolation:isolate;
-  background:radial-gradient(80% 90% at 30% 10%,color-mix(in srgb,var(--tc,var(--accent)) 40%,transparent),transparent 70%),linear-gradient(160deg,color-mix(in srgb,var(--tc,var(--accent)) 26%,var(--bg-solid)),color-mix(in srgb,var(--c-violet) 18%,var(--bg-solid)));
-  box-shadow:inset 0 0 0 1px var(--line)}
-.shot .big{width:64px;height:64px;object-fit:contain;filter:drop-shadow(0 10px 18px rgba(0,0,0,.35));transition:opacity .25s}
+.head .mono{width:22px;height:22px;flex:none;border-radius:5px;display:grid;place-items:center;font:400 14px/1 var(--serif);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line2)}
+.head b{flex:1;min-width:0;font:500 13px/1.15 var(--font);letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{flex:none;font:500 9.5px/1 var(--font);letter-spacing:.12em;text-transform:uppercase;padding:4px 6px;border-radius:4px;color:var(--fg2);box-shadow:inset 0 0 0 1px var(--line2)}
+.shot{position:relative;border-radius:6px;overflow:hidden;display:grid;place-items:center;isolation:isolate;
+  background:color-mix(in srgb,var(--tc,var(--fg)) 7%,var(--bg2));box-shadow:inset 0 0 0 1px var(--line)}
+.shot .big{width:60px;height:60px;object-fit:contain;transition:opacity .25s}
 .shot .th{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .22s ease-out}
 .shot .th.in{opacity:1}
 .shot.has .big{opacity:0}
 .sub{height:22px;padding:4px 4px 0;font:650 11.5px/1.3 var(--font);color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile.min .shot .th{filter:saturate(.55) brightness(.9)}
 /* the one selection rim: a gradient ring of light with a coloured glow, gliding on a spring */
-.halo{position:absolute;left:0;top:0;border-radius:26px;pointer-events:none;z-index:3;will-change:transform,opacity;opacity:0}
-.halo::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:3px;background:linear-gradient(120deg,var(--c-cyan),#fff 22%,var(--accent) 45%,var(--c-violet) 68%,var(--c-pink));
+.halo{position:absolute;left:0;top:0;border-radius:12px;pointer-events:none;z-index:3;will-change:transform,opacity;opacity:0}
+.halo::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:2.5px;background:var(--accent-ink);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-.halo::after{content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;
-  background:radial-gradient(70% 60% at 50% 0%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%);
-  box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 16%,transparent),0 0 34px color-mix(in srgb,var(--accent) 70%,transparent),0 18px 50px -10px color-mix(in srgb,var(--c-violet) 70%,transparent)}
-.foot{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px;height:30px;font:700 12px/1 var(--display);color:var(--fg2);white-space:nowrap}
-.foot .ttl{max-width:60vw;overflow:hidden;text-overflow:ellipsis;font:820 15px/1.2 var(--display);letter-spacing:-.02em;color:var(--fg)}
-.foot .ttl em{font-style:normal;color:var(--fg3);font-weight:700;margin-left:8px}
+.halo::after{content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;box-shadow:0 0 0 5px color-mix(in srgb,var(--accent-ink) 14%,transparent)}
+.foot{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);height:44px;font:400 12px/1 var(--font);color:var(--fg2);white-space:nowrap}
+.foot .ttl{max-width:60vw;overflow:hidden;text-overflow:ellipsis;font:400 20px/1.2 var(--serif);letter-spacing:0;color:var(--fg)}
+.foot .ttl em{font:400 12px var(--font);color:var(--fg3);margin-left:10px}
 .foot kbd{height:22px;min-width:22px;font-size:11px;border-radius:7px}
 .foot .hint{display:flex;align-items:center;gap:6px;color:var(--fg3)}
-.perm{all:unset;display:none;align-items:center;gap:8px;height:30px;padding:0 14px 0 10px;border-radius:999px;font:800 12px/1 var(--display);color:#fff;cursor:default;
-  background:radial-gradient(70% 90% at 30% 0%,rgba(255,255,255,.3),transparent 70%),linear-gradient(120deg,#a66be3,#f4679b);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 16px -4px color-mix(in srgb,#a66be3 70%,transparent)}
-.perm i{width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff}
+.perm{all:unset;display:none;align-items:center;gap:8px;height:30px;padding:0 12px 0 10px;border-radius:6px;font:500 12px/1 var(--font);color:var(--on-accent);cursor:default;background:var(--accent)}
+.perm i{width:6px;height:6px;border-radius:50%;background:#fff}
 .noscreen .perm{display:inline-flex}
 </style></head><body>
 <div class="panel glass" id="panel"><div class="pools"><i></i><i></i><i></i></div>
  <div class="vp" id="vp"><div class="grid" id="grid"><div class="halo" id="halo"></div></div></div>
- <div class="foot"><span class="ttl" id="ttl"></span><button class="perm" id="perm"><i></i>Turn on previews</button><span class="hint" id="hint"><kbd>Tab</kbd>next<kbd>Q</kbd>quit<kbd>W</kbd>close</span></div>
+ <div class="foot"><span class="ttl" id="ttl"></span><button class="perm flow" id="perm"><i></i>Turn on previews</button><span class="hint" id="hint"><kbd>Tab</kbd>next<kbd>Q</kbd>quit<kbd>W</kbd>close</span></div>
 </div>
 <script src="spring.js"></script>
 <script>

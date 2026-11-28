@@ -75,7 +75,9 @@ if (CASE) {
   const B = mk();
   r = run('upgrade', B, JSON.stringify({ tourSeen: true, migFast: true, usage: { Safari: 3 } }));
   ok(r.opened && r.opened.mode === 'new', `update from 2.1.2 opens What is new by itself (${JSON.stringify(r.opened)})`);
-  ok(r.film && r.film.st.short && r.film.wn && r.film.cards === 3, 'it opens straight into the What is new scene with three cards');
+  // one card per WHATS_NEW entry (2.1.3 asserted a fixed 3 while shipping 4; check the behaviour instead)
+  const WN = (fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app.html'), 'utf8').match(/const WHATS_NEW=\[([\s\S]*?)\];/) || ['', ''])[1].split('\n').filter(l => /^\s*\['\d\d'/.test(l)).length;
+  ok(r.film && r.film.st.short && r.film.wn && r.film.cards === WN && WN >= 3, `it opens straight into the What is new scene with one card per change (${r.film && r.film.cards} of ${WN})`);
   ok(r.film && /Just updated\. What is new/.test(r.film.text) && r.film.now === V, `the heading shows the new version (${r.film && r.film.now})`);
   ok(r.film && !r.film.cap && !r.film.dl, 'no tutorial step and no download scene in the short cut');
   ok(r.saved && r.saved.newSeen === V && r.saved.tourSeen === true, 'the new version is recorded at once');

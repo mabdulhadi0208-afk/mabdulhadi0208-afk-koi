@@ -30,7 +30,7 @@ const updDir = () => path.join(C.app.getPath('userData'), 'update');
 const log = (...a) => { try { fs.mkdirSync(C.app.getPath('logs'), { recursive: true }); fs.appendFileSync(path.join(C.app.getPath('logs'), 'koi.log'), `[${new Date().toISOString()}] updater: ${a.join(' ')}\n`); } catch {} };
 // removing a staged ~200 MB app happens off the main thread, so the menu bar never stalls
 function clearStaged() { const d = updDir(), gone = d + '.old-' + Date.now(); try { fs.renameSync(d, gone); fs.promises.rm(gone, { recursive: true, force: true }).catch(() => {}); } catch {} state.staged = null; }
-const snapshot = () => ({ ...state, current: C.app.getVersion(), lastCheck });
+const snapshot = () => ({ ...state, current: C.app.getVersion(), lastCheck, theme: (C.settings && C.settings().theme) || 'dark' });
 function push() { const s = snapshot(); C.onState && C.onState(s); if (popup && !popup.isDestroyed()) { try { popup.webContents.send('upd:state', s); } catch {} } }
 function set(patch) { Object.assign(state, patch); push(); }
 

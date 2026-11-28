@@ -1,3 +1,18 @@
+## Koi 2.2: a calmer, sharper Koi
+
+- **A whole new look.** Warm paper by day and deep ink at night, big serif titles and one quiet emerald accent, everywhere: the fan, the menu-bar panel, Hotkeys, the window switcher, About and the update card. No more rainbow.
+- **Buttons that answer you.** Every button, row and tab fills from the side your pointer comes in, and its label flips colour so it always stays readable.
+- **Every shortcut in one place.** Press ? in the menu-bar panel, or open Hotkeys, Shortcuts. The panel also answers Esc, Command comma (Hotkeys), Command R (check for updates) and Command Q.
+- **Back up your setup.** Hotkeys, Backup exports your theme, size, motion, sounds, fan shortcut, app hotkeys and switcher choices to a file, and imports them on any Mac.
+- **Undo.** Removed an app hotkey by mistake? Undo puts it back where it was.
+- **Find any app.** Adding an app hotkey now opens a searchable list: type a few letters, arrows to move, Return to pick.
+- **Hotkeys remembers.** The window reopens at the size and place you left it, and Command 1 to 7 jumps between its sections.
+- **A clearer update card.** It shows each step (Download, Check, Restart), follows your theme, and Return or Esc work on it.
+- **Fixes.** The update card no longer cuts off "Downloaded and checked", About opens in your theme without a dark flash, and the update card follows a theme change while it is open.
+- **A new film.** What is new and the tour play as an editorial title sequence, with a new step for shortcuts and backup.
+
+**Download:** [Apple Silicon](https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest/download/Koi-mac-arm64.dmg) · [Intel](https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest/download/Koi-mac-x64.dmg). Already on Koi? It updates itself.
+
 ## Koi 2.1.3: What is new plays by itself after every update
 
 - **What is new plays by itself.** The first time you open Koi after an update, it opens straight into what changed in that version, then gets out of your way. It plays once per version and never repeats. A fresh install still gets the full tour.

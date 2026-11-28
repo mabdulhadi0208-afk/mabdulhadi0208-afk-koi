@@ -10,8 +10,8 @@ const wins = new Set(); app.on('browser-window-created', (_e, w) => wins.add(w))
 const errs = []; app.on('web-contents-created', (_e, wc) => wc.on('console-message', (...a) => { const e = a[0] && a[0].level !== undefined ? a[0] : { level: a[1], message: a[2], sourceId: a[4], lineNumber: a[3] }; if (e.level === 'error' || e.level === 3) errs.push(`${e.message} @${e.sourceId}:${e.lineNumber}`); }));
 require('../main.js');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const WALL = `background:radial-gradient(50% 60% at 18% 22%,#5a2a8a 0,transparent 70%),radial-gradient(50% 60% at 88% 80%,#0d5170 0,transparent 70%),linear-gradient(160deg,#211638,#0c1424)!important`;
-const WALL_L = `background:radial-gradient(50% 60% at 18% 22%,#ffc3e1 0,transparent 70%),radial-gradient(50% 60% at 88% 80%,#b9e4ff 0,transparent 70%),linear-gradient(160deg,#f3e9ff,#e6f2ff)!important`;
+const WALL = `background:linear-gradient(160deg,#2b2925,#1a1916)!important`;
+const WALL_L = `background:linear-gradient(160deg,#d9d3c7,#c9c2b4)!important`;
 async function cap(w, name, wall = WALL) {
   await w.webContents.insertCSS(`html{${wall}}`); await sleep(150);
   const img = await w.webContents.capturePage(); fs.writeFileSync(`${P}-${name}.png`, img.toPNG()); log('SHOT', `${P}-${name}.png`, img.getSize().width + 'x' + img.getSize().height);

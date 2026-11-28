@@ -43,7 +43,7 @@ async function measureOpen(i) {
 }
 async function shot(w, name) {
   if (!SHOTS || !w) return;
-  await w.webContents.insertCSS(`body::before{content:'';position:fixed;inset:0;z-index:0;background:radial-gradient(60% 70% at 20% 20%,#3b2a6e,transparent 70%),radial-gradient(60% 60% at 85% 80%,#123d5c,transparent 70%),linear-gradient(160deg,#1a1330,#0c1424)}`);
+  await w.webContents.insertCSS(`body::before{content:'';position:fixed;inset:0;z-index:0;background:linear-gradient(160deg,#4a4237,#2a2620 60%,#1c1915)}`);
   await sleep(120); const img = await w.webContents.capturePage(); fs.writeFileSync(`${SHOTS}-${name}.png`, img.toPNG()); log('SHOT', `${SHOTS}-${name}.png`);
 }
 

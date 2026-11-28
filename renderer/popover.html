@@ -1,55 +1,54 @@
 <!DOCTYPE html><html lang="en" class="dark"><head><meta charset="utf-8"><title>Koi</title>
 <link rel="stylesheet" href="koi.css">
 <style>
-/* Koi's menu-bar panel as a Lumen chrome popover (ui/chrome41.css): liquid glass with a spectral rim, a full-bleed
-   colour banner on top, tall rows with gem icon tiles, the hovered row a soft wash, primary actions as gems. */
+/* Koi's menu-bar panel, Maison (2.2): a sheet of paper (ink at night) with one hairline and one soft shadow, a noir
+   cover with the serif name on top, the one accent for "Open the fan", hairline rows that fill with the flow hover. */
 html,body{background:transparent;overflow:hidden}
 #wrap{position:absolute;left:14px;top:8px;width:344px}
-#panel{border-radius:30px;padding:10px;opacity:0;will-change:transform,opacity}
+#panel{border-radius:12px;padding:8px;opacity:0;will-change:transform,opacity}
+#panel.settled{will-change:auto}
 .it{opacity:0}
-#panel.on .it{opacity:1;animation:rin .6s var(--spring) backwards}
-@keyframes rin{from{opacity:0;transform:translateY(10px) scale(.96)}}
-#hd{display:grid;grid-template-columns:auto 1fr auto;column-gap:14px;align-items:center;padding:18px 16px;min-height:104px;margin:-2px -2px 0}
-#hd .ic{width:58px;height:58px;border-radius:19px;display:grid;place-items:center}
-#hd h3{font:850 34px/1 var(--display);letter-spacing:-.045em;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.18)}
-#hd .sub{font:600 12px/1.3 var(--font);color:rgba(255,255,255,.88);margin-top:5px;white-space:nowrap}
-.pill{align-self:start;display:flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;font:800 10.5px/1 var(--display);letter-spacing:.04em;color:#fff;background:rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.6);white-space:nowrap}
-.pill i{width:6px;height:6px;border-radius:50%;background:#7dffc4;box-shadow:0 0 8px #7dffc4}
-.pill.up i{background:#fff;box-shadow:0 0 8px #fff}.pill.err i{background:#ffd08a;box-shadow:0 0 8px #ffd08a}
-.res{display:flex;align-items:center;gap:13px;height:52px;border-radius:18px;padding:0 12px 0 8px;font:700 14px/1.1 var(--display);letter-spacing:-.01em;color:var(--fg);will-change:transform}
-.res:hover{background:var(--hover)}
-.res .r{margin-left:auto;display:flex;gap:4px;color:var(--fg3);font:700 12px var(--display)}
+#panel.on .it{opacity:1;animation:rin .45s var(--ease) backwards}
+@keyframes rin{from{opacity:0;transform:translateY(6px)}}
+#hd{display:grid;grid-template-columns:auto 1fr auto;column-gap:14px;align-items:center;padding:18px 16px 18px;min-height:96px}
+#hd .ic{width:52px;height:52px;border-radius:9px;display:grid;place-items:center;color:var(--on-noir)}
+#hd h3{font:400 40px/1 var(--serif);letter-spacing:-.01em;color:var(--on-noir)}
+#hd .sub{font:400 11.5px/1.3 var(--font);color:var(--noir-2);margin-top:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pill{align-self:start;display:flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:4px;font:500 10.5px/1 var(--font);letter-spacing:.02em;color:var(--on-noir);box-shadow:inset 0 0 0 1px var(--noir-line);white-space:nowrap}
+.pill i{width:6px;height:6px;border-radius:50%;background:#5fbf98}
+.pill.up i{background:var(--on-noir)}.pill.err i{background:#d6a55a}
+.res{display:flex;align-items:center;gap:12px;height:44px;border-radius:7px;padding:0 10px 0 7px;font:450 13.5px/1.1 var(--font);color:var(--fg)}
+.res .r{margin-left:auto;display:flex;gap:4px;color:var(--fg3);font:400 12px var(--font)}
 .res .tg{margin-left:auto}
-#open{margin-top:10px;height:60px;border-radius:21px;font-size:16px;color:#fff}
-#open .ri{width:42px;height:42px;border-radius:15px;background:rgba(255,255,255,.24);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 0 0 1px rgba(255,255,255,.3),0 6px 14px -4px rgba(0,0,0,.3)}
-#open .r{color:#fff}
-#open:hover{background:radial-gradient(60% 140% at 0% 0%,rgba(255,255,255,.3),transparent 60%),var(--banner)}
-/* the update block: a little Lumen update card */
-#upb{display:none;align-items:center;gap:12px;margin-top:10px;padding:12px 12px 12px 10px;border-radius:22px}
+#open{margin-top:8px;height:52px;border-radius:8px;font-size:14.5px;font-weight:500;color:var(--on-accent)}
+#open .ri{width:34px;height:34px;color:var(--on-accent);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+#open .r{color:var(--on-accent)}
+#open kbd{color:var(--on-accent);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45)}
+/* the update block: a small paper card with a hairline ring */
+#upb{display:none;align-items:center;gap:12px;margin-top:8px;padding:10px 10px 10px 10px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--line)}
 #upb.show{display:flex}
-#upb .ring{position:relative;width:50px;height:50px;flex:none;display:grid;place-items:center;border-radius:16px;isolation:isolate}
-#upb .ring:before{content:"";position:absolute;inset:6px;border-radius:14px;background:var(--nova);opacity:.55;z-index:-1;box-shadow:0 0 24px var(--accent)}
-#upb .ring svg{position:absolute;inset:-3px;width:56px;height:56px;transform:rotate(-90deg)}
-#upb .ring b{font:850 11px/1 var(--display);color:#fff;font-variant-numeric:tabular-nums}
-#upb .kick{font:800 9.5px/1 var(--display);letter-spacing:.22em;text-transform:uppercase;color:color-mix(in srgb,var(--accent) 78%,var(--fg2));margin-bottom:4px}
-#upb .ut{font:800 16px/1.1 var(--display);letter-spacing:-.03em}
-#upb small{display:block;margin-top:2px;color:var(--fg2);font-size:11.5px}
-#upb .btn{height:34px;padding:0 14px;font-size:12.5px;margin-left:auto}
-.card{border-radius:22px;padding:4px 10px 10px;margin-top:2px;background:color-mix(in srgb,var(--fg) 3%,transparent);box-shadow:inset 0 0 0 .5px var(--line)}
-.sg{display:flex;align-items:center;gap:10px;margin:2px 0 8px}.sg>span{font:750 12px/1 var(--display);color:var(--fg2);width:52px;flex:none;padding-left:4px}.sg .seg{flex:1}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:4px}
-.grid2 .res{height:48px;font-size:13px;gap:10px}
-.grid2 .res .ri{width:32px;height:32px;border-radius:11px}
-.grid2 .res .ri svg{width:16px;height:16px}
+#upb .ring{position:relative;width:46px;height:46px;flex:none;display:grid;place-items:center}
+#upb .ring svg{position:absolute;inset:0;width:46px;height:46px;transform:rotate(-90deg)}
+#upb .ring b{font:500 11px/1 var(--font);color:var(--fg);font-variant-numeric:tabular-nums}
+#upb .kick{font:500 9.5px/1 var(--font);letter-spacing:.18em;text-transform:uppercase;color:var(--accent-ink);margin-bottom:5px}
+#upb .ut{font:400 21px/1.05 var(--serif);letter-spacing:-.005em}
+#upb small{display:block;margin-top:3px;color:var(--fg2);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#upb .btn{height:32px;padding:0 13px;font-size:12.5px;margin-left:auto;flex:none}
+.card{border-radius:8px;padding:6px 8px 8px;margin-top:2px;box-shadow:inset 0 0 0 1px var(--line)}
+.sg{display:flex;align-items:center;gap:10px;margin:2px 0 6px}.sg>span{font:400 12px/1 var(--font);color:var(--fg2);width:52px;flex:none;padding-left:4px}.sg .seg{flex:1}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.grid2 .res{height:42px;font-size:13px;gap:10px}
+.grid2 .res .ri{width:28px;height:28px;border-radius:6px}
+.grid2 .res .ri svg{width:15px;height:15px}
 .grid2 .res.wide{grid-column:1/-1}
-.foot{display:flex;justify-content:space-between;align-items:center;height:40px;margin:6px 0 -2px;padding:0 10px;border-radius:0 0 22px 22px;background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--accent) 10%,transparent));font:650 11px var(--font);color:var(--fg3)}
-.foot b{font:850 13px var(--display);letter-spacing:-.02em;background:linear-gradient(120deg,var(--c-cyan),var(--accent),var(--c-violet));-webkit-background-clip:text;background-clip:text;color:transparent}
-.foot a{color:var(--fg2);cursor:default}.foot a:hover{color:var(--fg)}
+.foot{display:flex;justify-content:space-between;align-items:center;height:38px;margin:6px 0 -2px;padding:0 10px;border-top:1px solid var(--line);font:400 11px var(--font);color:var(--fg3)}
+.foot b{font:400 15px var(--serif);color:var(--fg);letter-spacing:0}
+.foot a{color:var(--fg2);cursor:default;padding:4px 8px;margin-right:-8px;border-radius:5px}
 </style></head><body>
 <div id="wrap"><div id="panel" class="glass">
  <div class="chero it" id="hd"><span class="hart" id="hart"></span><div class="ic" id="tile"></div><div><h3>Koi</h3><div class="sub" id="ver">Version 2.0.0</div></div><div class="pill" id="pill"><i></i><span>Up to date</span></div></div>
  <div class="res gem it" id="open"><div class="ri" id="openmk"></div>Open the fan<span class="r" id="ki"></span></div>
- <div class="glass it" id="upb"><div class="ring"><svg viewBox="0 0 56 56"><defs><linearGradient id="ug" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b8cff"/><stop offset=".55" stop-color="#a66be3"/><stop offset="1" stop-color="#f4679b"/></linearGradient></defs><circle cx="28" cy="28" r="24" fill="none" stroke="rgba(127,127,160,.25)" stroke-width="4"/><circle id="arc" cx="28" cy="28" r="24" fill="none" stroke="url(#ug)" stroke-width="4" stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="150.8"/></svg><b id="pct">0%</b></div><div style="min-width:0"><div class="kick">Koi update</div><div class="ut" id="upt">Update ready</div><small id="ups"></small></div><button class="btn" id="upgo">Restart</button></div>
+ <div class="it" id="upb"><div class="ring"><svg viewBox="0 0 56 56"><circle cx="28" cy="28" r="24" fill="none" stroke="var(--line2)" stroke-width="2"/><circle id="arc" cx="28" cy="28" r="24" fill="none" stroke="var(--accent-ink)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="150.8"/></svg><b id="pct">0%</b></div><div style="min-width:0"><div class="kick">Koi update</div><div class="ut" id="upt">Update ready</div><small id="ups"></small></div><button class="btn" id="upgo">Restart</button></div>
  <div class="sec it">Look and feel</div>
  <div class="card it">
   <div class="sg" style="margin-top:8px"><span>Theme</span><div class="seg" id="s-theme"><div class="th"></div><button data-v="dark">Dark</button><button data-v="light">Light</button></div></div>
@@ -57,18 +56,19 @@ html,body{background:transparent;overflow:hidden}
   <div class="sg" style="margin-bottom:0"><span>Motion</span><div class="seg" id="s-speed"><div class="th"></div><button data-v=".7">Soft</button><button data-v="1">Normal</button><button data-v="1.3">Fast</button></div></div>
  </div>
  <div class="sec it">General</div>
- <div class="res it" id="r-sound" style="--ic:#8b5cf6"><div class="ri"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg></div>Glass sounds<div class="tg" id="t-sound"><i></i></div></div>
- <div class="res it" id="r-login" style="--ic:#06b6d4"><div class="ri"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg></div>Open at login<div class="tg" id="t-login"><i></i></div></div>
- <div class="res it" id="r-auto" style="--ic:#10b981"><div class="ri"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg></div>Download updates<div class="tg" id="t-auto"><i></i></div></div>
- <div class="res it" data-a="hotkeys" style="--ic:#2f7bff"><div class="ri"><svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/></svg></div>Hotkeys<span class="r" id="hkr"></span></div>
+ <div class="res it" id="r-sound"><div class="ri"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg></div>Glass sounds<div class="tg" id="t-sound"><i></i></div></div>
+ <div class="res it" id="r-login"><div class="ri"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg></div>Open at login<div class="tg" id="t-login"><i></i></div></div>
+ <div class="res it" id="r-auto"><div class="ri"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg></div>Download updates<div class="tg" id="t-auto"><i></i></div></div>
+ <div class="res it" data-a="hotkeys"><div class="ri"><svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/></svg></div>Hotkeys<span class="r" id="hkr"></span></div>
+ <div class="res it" data-a="shortcuts" id="r-keys"><div class="ri"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg></div>Shortcuts<span class="r"><kbd>?</kbd></span></div>
  <div class="grid2 it">
-  <div class="res wide" data-a="whatsnew" id="r-new" style="--ic:#e0559a"><div class="ri"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.2 5.3 5.3 2.2-5.3 2.2L12 18.5l-2.2-5.3L4.5 11l5.3-2.2z"/></svg></div>What's new<span class="r" id="wnr"></span></div>
-  <div class="res" data-a="tour" style="--ic:#a24bf5"><div class="ri"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></svg></div>Replay tour</div>
-  <div class="res" data-a="update" style="--ic:#0ea5e9"><div class="ri"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></div>Check now</div>
-  <div class="res" data-a="about" style="--ic:#f5a300"><div class="ri"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.1"/></svg></div>About Koi</div>
-  <div class="res" data-a="quit" style="--ic:#ec2f5b"><div class="ri"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></div>Quit Koi</div>
+  <div class="res wide" data-a="whatsnew" id="r-new"><div class="ri"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.2 5.3 5.3 2.2-5.3 2.2L12 18.5l-2.2-5.3L4.5 11l5.3-2.2z"/></svg></div>What's new<span class="r" id="wnr"></span></div>
+  <div class="res" data-a="tour"><div class="ri"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></svg></div>Replay tour</div>
+  <div class="res" data-a="update"><div class="ri"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></div>Check now</div>
+  <div class="res" data-a="about"><div class="ri"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.1"/></svg></div>About Koi</div>
+  <div class="res" data-a="quit"><div class="ri"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></div>Quit Koi</div>
  </div>
- <div class="foot it"><span><b>Koi</b>&nbsp; <span id="ft">lives in your menu bar</span></span><a data-a="repo">Release notes</a></div>
+ <div class="foot it"><span><b>Koi</b>&nbsp; <span id="ft">lives in your menu bar</span></span><a data-a="repo" class="lnk">Release notes</a></div>
 </div></div>
 <script src="spring.js"></script>
 <script>
@@ -127,5 +127,12 @@ $('#upgo').onclick=()=>{const st=(S.upd||{}).status;if(!api||st==='installing')r
 $$('[data-a]').forEach(r=>r.onclick=()=>api&&api.action(r.dataset.a));
 if(api){api.onState(s=>{S=Object.assign(S,s);render()});api.onShow(d=>{S=Object.assign(S,d.state);show(d.anchor)});api.onHide(()=>hide());api.get().then(s=>{S=Object.assign(S,s);render()})}
 else{show(200)}
+// 2.2: the panel answers the keyboard. Esc closes, ? shows every shortcut, Command comma opens Hotkeys, Command Q quits.
+addEventListener('keydown',e=>{if(!api)return;const k=e.key;
+ if(k==='Escape'){e.preventDefault();api.action('close')}
+ else if(k==='?'||(k==='/'&&e.shiftKey)){e.preventDefault();api.action('shortcuts')}
+ else if(e.metaKey&&k===','){e.preventDefault();api.action('hotkeys')}
+ else if(e.metaKey&&(k==='q'||k==='Q')){e.preventDefault();api.action('quit')}
+ else if(e.metaKey&&(k==='r'||k==='R')){e.preventDefault();api.action('update')}});
 window.__pop={show,hide,render,S:()=>S};
 </script></body></html>

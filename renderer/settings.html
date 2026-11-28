@@ -1,92 +1,108 @@
 <!DOCTYPE html><html lang="en" class="dark"><head><meta charset="utf-8"><title>Koi Hotkeys</title>
 <link rel="stylesheet" href="koi.css">
 <style>
-/* the Hotkeys window as Lumen Settings (pages/pages41.css): an ink command rail on the left, and a stage whose
-   sections each open on the section hero in their own colour. */
-html,body{height:100%;overflow:hidden;background:var(--bg-solid)}
+/* the Hotkeys window, Maison (2.2): a paper sidebar with hairline rows on the left, and a stage whose sections open on
+   a noir cover with a serif title, then hairline cards. Every button, row and nav item fills with the flow hover. */
+html,body{height:100%;overflow:hidden;background:var(--bg)}
 .drag{position:fixed;left:0;right:0;top:0;height:34px;-webkit-app-region:drag;z-index:20}
 .shell{display:flex;height:100%}
-.nav{--fg:#f4f6ff;--fg2:rgba(232,236,255,.74);--fg3:rgba(214,222,255,.46);color:var(--fg);flex:none;position:relative;width:236px;height:100%;padding:48px 12px 16px;display:flex;flex-direction:column;gap:3px;border-radius:0 30px 30px 0;z-index:2;
-  background:radial-gradient(130% 38% at 0% 0%,color-mix(in srgb,var(--accent) 30%,transparent),transparent 62%),radial-gradient(110% 30% at 100% 102%,color-mix(in srgb,var(--accent3) 24%,transparent),transparent 66%),linear-gradient(180deg,#121530,#0a0c1a 60%,#080a14);
-  box-shadow:inset -1px 0 0 rgba(255,255,255,.1),inset 0 1px 0 rgba(255,255,255,.08),24px 0 70px -10px rgba(0,0,0,.45),40px 0 120px -40px color-mix(in srgb,var(--accent) 30%,transparent)}
-.navhead{display:flex;align-items:center;gap:12px;margin:0 6px 20px}
-.navlogo{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(150deg,#1d2350,#0e1128);box-shadow:0 0 0 1px rgba(255,255,255,.14),0 10px 26px color-mix(in srgb,var(--accent) 60%,transparent),0 0 40px color-mix(in srgb,var(--accent) 40%,transparent)}
-.nav h1{font:850 30px/1 var(--display);letter-spacing:-.045em;background:linear-gradient(120deg,#fff 20%,color-mix(in srgb,var(--accent3) 55%,#fff) 70%,color-mix(in srgb,var(--accent) 60%,#fff));-webkit-background-clip:text;background-clip:text;color:transparent}
-.navgrp{display:flex;align-items:center;gap:10px;margin:14px 12px 8px;font:800 10.5px/1 var(--display);letter-spacing:.2em;text-transform:uppercase;color:var(--fg3)}
-.navgrp:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(255,255,255,.14),transparent)}
-.nav a{position:relative;display:flex;align-items:center;gap:12px;height:42px;padding:0 10px 0 8px;border-radius:14px;font:620 14px/1 var(--font);color:var(--fg2);cursor:default;will-change:transform}
-.nav a:hover{color:#fff;background:linear-gradient(90deg,color-mix(in srgb,var(--ic) 22%,transparent),transparent 90%)}
-.nav a svg{width:30px;height:30px;padding:7px;border-radius:10px;flex:none;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;background:linear-gradient(145deg,oklch(from var(--ic) calc(l + .1) c h),var(--ic));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 14px color-mix(in srgb,var(--ic) 50%,transparent)}
-.nav a.on{color:#fff;font-weight:780;background:linear-gradient(180deg,rgba(255,255,255,.14),transparent 80%),linear-gradient(90deg,color-mix(in srgb,var(--ic) 58%,transparent),color-mix(in srgb,var(--ic) 16%,transparent) 85%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px color-mix(in srgb,var(--ic) 60%,rgba(255,255,255,.1)),0 10px 30px color-mix(in srgb,var(--ic) 42%,transparent),0 0 46px color-mix(in srgb,var(--ic) 22%,transparent)}
-.nav a.on:before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;width:5px;border-radius:0 4px 4px 0;background:#fff;box-shadow:0 0 12px #fff,0 0 26px var(--ic)}
-.nav a.on svg{box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 0 3px rgba(255,255,255,.18),0 6px 20px color-mix(in srgb,var(--ic) 70%,transparent)}
-.nav a .badge{margin-left:auto;width:8px;height:8px;border-radius:50%;background:#ffb547;box-shadow:0 0 10px #ffb547;display:none}
+.nav{flex:none;position:relative;width:228px;height:100%;padding:46px 12px 16px;display:flex;flex-direction:column;gap:2px;z-index:2;background:var(--bg2);border-right:1px solid var(--line)}
+.navhead{display:flex;align-items:center;gap:11px;margin:0 8px 18px}
+.navlogo{width:34px;height:34px;border-radius:7px;display:grid;place-items:center;color:var(--fg);box-shadow:inset 0 0 0 1px var(--line2)}
+.nav h1{font:400 32px/1 var(--serif);letter-spacing:-.01em;color:var(--fg)}
+.navgrp{display:flex;align-items:center;gap:10px;margin:14px 10px 6px;font:500 10px/1 var(--font);letter-spacing:.18em;text-transform:uppercase;color:var(--fg3)}
+.navgrp:after{content:"";flex:1;height:1px;background:var(--line)}
+.nav a{display:flex;align-items:center;gap:11px;height:38px;padding:0 10px 0 8px;border-radius:6px;font:450 13.5px/1 var(--font);color:var(--fg2);cursor:default}
+.nav a svg{width:26px;height:26px;padding:5px;border-radius:6px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;box-shadow:inset 0 0 0 1px var(--line2)}
+.nav a.on{color:var(--fg);font-weight:550;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+.nav a.on:after{content:"";position:absolute;left:0;top:10px;bottom:10px;width:2px;border-radius:2px;background:var(--accent)}
+.nav a .badge{margin-left:auto;width:7px;height:7px;border-radius:50%;background:var(--warn);display:none}
 .nav a .badge.on{display:block}
-.navfoot{margin-top:auto;padding:10px 12px 0;font:700 11.5px var(--display);color:var(--fg3)}
-.navfoot b{color:var(--fg2)}
-.main{flex:1;min-width:0;height:100%;overflow-y:auto;padding:34px 26px 30px;
-  background:radial-gradient(60% 40% at 100% 0%,color-mix(in srgb,var(--sec) 14%,transparent),transparent 70%),radial-gradient(50% 40% at 0% 100%,color-mix(in srgb,var(--accent3) 8%,transparent),transparent 70%)}
-.main::-webkit-scrollbar{width:8px}.main::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--fg) 14%,transparent);border-radius:8px}
-.pane{display:none}.pane.on{display:block}
-.pane .hero{margin-bottom:22px}
-.card{position:relative;isolation:isolate;border-radius:26px;padding:20px 20px 18px;margin-bottom:16px;
-  background:linear-gradient(180deg,rgba(255,255,255,.78),rgba(255,255,255,.5));box-shadow:inset 0 1px 0 #fff,inset 0 0 0 1px var(--line),0 1px 2px rgba(14,18,40,.06),0 14px 34px -14px color-mix(in srgb,var(--sec) 30%,rgba(14,18,40,.2))}
-.dark .card{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.025));box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 0 0 1px rgba(255,255,255,.07),0 20px 40px -20px rgba(0,0,0,.7),0 14px 40px -24px color-mix(in srgb,var(--sec) 50%,transparent)}
-.card h3{font:850 20px/1.1 var(--display);letter-spacing:-.035em;margin-bottom:4px}
+.nav a .k{margin-left:auto;font:400 11px/1 var(--font);color:var(--fg3);font-variant-numeric:tabular-nums}
+.navfoot{margin-top:auto;padding:10px 10px 0;font:400 11.5px var(--font);color:var(--fg3);display:flex;align-items:center;gap:6px}
+.navfoot b{font:400 15px var(--serif);color:var(--fg2)}
+.main{flex:1;min-width:0;height:100%;overflow-y:auto;padding:30px 30px 34px;background:var(--bg)}
+.main::-webkit-scrollbar{width:8px}.main::-webkit-scrollbar-thumb{background:var(--line2);border-radius:8px}
+.pane{display:none;max-width:860px}.pane.on{display:block}
+.pane .hero{margin-bottom:20px}
+.card{position:relative;border-radius:10px;padding:20px 20px 18px;margin-bottom:14px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+.card h3{font:400 26px/1.1 var(--serif);letter-spacing:-.005em;margin-bottom:4px}
 .card>p{color:var(--fg2);font-size:13px;margin-bottom:14px}
-.card.anim{animation:cardin .7s var(--spring) .12s both}
-@keyframes cardin{from{opacity:0;transform:translateY(14px)}}
-.row{display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 10px 8px 10px;border-radius:18px;margin-top:6px;background:color-mix(in srgb,var(--fg) 3%,transparent);box-shadow:inset 0 0 0 .5px var(--line)}
-.row .nm{flex:1;font:750 14.5px/1.1 var(--display);letter-spacing:-.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row .ai{flex:none;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;overflow:hidden;font:850 16px/1 var(--display);color:#fff;background:var(--nova)}
-.row .ai img{width:100%;height:100%;object-fit:contain}.row .ai.im{background:none}
-.rec{all:unset;cursor:default;min-width:150px;height:42px;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 12px;border-radius:14px;font:750 13px/1 var(--display);color:var(--fg);will-change:transform;
-  background:color-mix(in srgb,var(--fg) 5%,transparent);box-shadow:inset 0 1px 2px rgba(0,0,0,.14),inset 0 0 0 1px var(--line)}
+.card.anim{animation:cardin .5s var(--ease) .06s both}
+@keyframes cardin{from{opacity:0;transform:translateY(8px)}}
+.row{display:flex;align-items:center;gap:12px;min-height:54px;padding:8px 4px 8px 6px;border-top:1px solid var(--line)}
+.card>.row:first-of-type,#list>.row:first-child{border-top:0}
+.row .nm{flex:1;min-width:0;font:450 14px/1.2 var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .ai{flex:none;width:32px;height:32px;border-radius:7px;display:grid;place-items:center;overflow:hidden;font:400 18px/1 var(--serif);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line2)}
+.row .ai img{width:100%;height:100%;object-fit:contain}.row .ai.im{box-shadow:none}
+.rec{all:unset;cursor:default;min-width:150px;height:38px;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 12px;border-radius:6px;font:450 13px/1 var(--font);color:var(--fg);box-shadow:inset 0 0 0 1px var(--line2)}
 .rec .ph{color:var(--fg2)}
-.rec.on{color:#fff;background:radial-gradient(60% 140% at 0% 0%,rgba(255,255,255,.3),transparent 60%),var(--banner);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent),0 12px 26px -10px color-mix(in srgb,var(--accent) 90%,transparent)}
-.rec.on .ph{color:#fff}.rec.on kbd{color:#fff;background:rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
-.rec.err{background:linear-gradient(120deg,#e5484d,#f0703c);color:#fff}.rec.err .ph{color:#fff}
-@keyframes shk{20%{translate:-7px}40%{translate:6px}60%{translate:-4px}80%{translate:2px}}.rec.err{animation:shk .45s ease}
-.warn{color:#ffb547;font-weight:900}
-.x{all:unset;cursor:default;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--fg2);background:color-mix(in srgb,var(--fg) 6%,transparent)}
-.x:hover{color:var(--fg);background:color-mix(in srgb,var(--fg) 12%,transparent)}
-.x svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
-select{font:700 13.5px/1 var(--display);height:40px;padding:0 12px;border-radius:13px;border:0;background:color-mix(in srgb,var(--fg) 6%,transparent);box-shadow:inset 0 0 0 1px var(--line);color:var(--fg);max-width:210px;outline:none}
-.msg{font:700 12.5px/1.3 var(--display);color:#ff7a6b;min-height:16px;margin-top:10px}
-.empty{font:650 13.5px/1.45 var(--display);color:var(--fg2);padding:18px;border-radius:18px;text-align:center;background:color-mix(in srgb,var(--fg) 3%,transparent);box-shadow:inset 0 0 0 .5px var(--line)}
-.acts{display:flex;gap:8px;margin-top:14px}
-.state{display:flex;align-items:center;gap:12px;padding:14px;border-radius:18px;background:color-mix(in srgb,var(--fg) 3%,transparent);box-shadow:inset 0 0 0 .5px var(--line);margin-bottom:12px}
-.state b{display:block;font:850 15px/1.2 var(--display)}.state span{color:var(--fg2);font-size:12.5px}
-.row .nm small{display:block;margin-top:4px;font:600 12px/1.3 var(--font);color:var(--fg2);white-space:normal}
+.rec.on{color:var(--on-accent);background:var(--accent);box-shadow:none}
+.rec.on .ph{color:var(--on-accent)}.rec.on kbd{color:var(--on-accent);box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
+.rec.err{background:var(--bad);color:#fff;box-shadow:none}.rec.err .ph{color:#fff}
+@keyframes shk{20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}.rec.err{animation:shk .4s ease}
+.warn{color:var(--warn);font-weight:600}
+.x{all:unset;cursor:default;width:32px;height:32px;border-radius:6px;display:grid;place-items:center;color:var(--fg2);box-shadow:inset 0 0 0 1px var(--line)}
+.x svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.msg{font:450 12.5px/1.3 var(--font);color:var(--bad);min-height:16px;margin-top:10px}
+.empty{display:flex;align-items:center;gap:14px;font:400 13.5px/1.45 var(--font);color:var(--fg2);padding:16px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--line);border:1px dashed var(--line2)}
+.empty b{display:block;font:400 19px/1.2 var(--serif);color:var(--fg)}
+.acts{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.state{display:flex;align-items:center;gap:12px;padding:12px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--line);margin-bottom:10px}
+.state b{display:block;font:500 14px/1.2 var(--font)}.state span{color:var(--fg2);font-size:12.5px}
+.state .ri{color:var(--ic,var(--fg))}
+.row .nm small{display:block;margin-top:4px;font:400 12px/1.3 var(--font);color:var(--fg2);white-space:normal}
 button.tg{border:0;padding:0;margin:0;cursor:default;outline:none;-webkit-appearance:none;appearance:none}
 .tiles{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
-.tiles div{padding:16px;border-radius:22px;font-size:12.5px;line-height:1.45;color:var(--fg2);background:color-mix(in srgb,var(--fg) 3%,transparent);box-shadow:inset 0 0 0 .5px var(--line)}
-.tiles b{display:block;font:850 14px/1.15 var(--display);color:var(--fg);margin:10px 0 4px;letter-spacing:-.02em}
+.tiles div{padding:16px;border-radius:8px;font-size:12.5px;line-height:1.45;color:var(--fg2);box-shadow:inset 0 0 0 1px var(--line)}
+.tiles b{display:block;font:400 19px/1.15 var(--serif);color:var(--fg);margin:12px 0 4px}
+/* 2.2: the searchable app picker */
+.pick{border-top:1px solid var(--line);padding:12px 0 4px}
+.pick .top{display:flex;gap:8px;align-items:center}
+.pick input{flex:1;min-width:0;height:38px;padding:0 12px;border-radius:6px;border:0;outline:none;font:400 13.5px var(--font);color:var(--fg);background:var(--bg);box-shadow:inset 0 0 0 1px var(--line2)}
+.pick input:focus{box-shadow:inset 0 0 0 1.5px var(--accent-ink)}
+.pick .ls{margin-top:8px;max-height:236px;overflow-y:auto;border-radius:6px;box-shadow:inset 0 0 0 1px var(--line)}
+.pick .ls .res{height:38px;padding:0 10px;border-radius:0;font:400 13.5px/1 var(--font);color:var(--fg);display:flex;align-items:center;gap:10px}
+.pick .ls .res.cur{background:var(--hover)}
+.pick .ls .res small{margin-left:auto;color:var(--fg3);font-size:11.5px}
+.pick .none{padding:14px;color:var(--fg2);font-size:13px}
+/* 2.2: the shortcut sheet */
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:0 26px}
+.keys h4{grid-column:1/-1;font:500 10.5px/1 var(--font);letter-spacing:.16em;text-transform:uppercase;color:var(--fg3);margin:18px 0 4px}
+.keys h4:first-child{margin-top:0}
+.kr{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:38px;border-top:1px solid var(--line);font-size:13px;color:var(--fg)}
+.kr span:last-child{display:flex;gap:4px;flex:none}
+/* 2.2: the toast (Undo) */
+#toast{position:fixed;left:50%;bottom:22px;z-index:30;display:flex;align-items:center;gap:14px;height:44px;padding:0 6px 0 16px;border-radius:8px;color:var(--on-noir);background:var(--noir);box-shadow:var(--float);font:400 13px var(--font);opacity:0;transform:translate(-50%,16px);pointer-events:none;transition:opacity .25s,transform .35s var(--ease)}
+#toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast .btn{height:32px;padding:0 12px}
 </style></head><body><div class="drag"></div>
 <div class="shell">
  <nav class="nav" id="nav"><div class="navhead"><div class="navlogo" id="navlogo"></div><h1>Koi</h1></div>
   <div class="navgrp">Hotkeys</div>
-  <a data-p="summon" style="--ic:#2f7bff"><svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/></svg>Open the fan</a>
-  <a data-p="apps" style="--ic:#8b5cf6"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><path d="M16.5 13.5v6M13.5 16.5h6"/></svg>App hotkeys</a>
-  <a data-p="switch" style="--ic:#e0559a"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="8" height="6" rx="1.6"/><rect x="13" y="5" width="8" height="6" rx="1.6"/><rect x="3" y="13" width="8" height="6" rx="1.6"/><rect x="13" y="13" width="8" height="6" rx="1.6"/></svg>Window switcher</a>
+  <a data-p="summon"><svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/></svg>Open the fan</a>
+  <a data-p="apps"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><path d="M16.5 13.5v6M13.5 16.5h6"/></svg>App hotkeys</a>
+  <a data-p="switch"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="8" height="6" rx="1.6"/><rect x="13" y="5" width="8" height="6" rx="1.6"/><rect x="3" y="13" width="8" height="6" rx="1.6"/><rect x="13" y="13" width="8" height="6" rx="1.6"/></svg>Window switcher</a>
   <div class="navgrp">Mac</div>
-  <a data-p="access" style="--ic:#10b981"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Permissions<i class="badge" id="pbadge"></i></a>
-  <a data-p="tips" style="--ic:#06b6d4"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>Tips</a>
+  <a data-p="access"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Permissions<i class="badge" id="pbadge"></i></a>
+  <a data-p="tips"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>Tips</a>
+  <div class="navgrp">Koi</div>
+  <a data-p="keys"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg>Shortcuts</a>
+  <a data-p="backup"><svg viewBox="0 0 24 24"><path d="M12 3v11M7.5 9.5L12 14l4.5-4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Backup</a>
   <div class="navfoot"><b>Koi</b> <span id="ver"></span></div>
  </nav>
  <main class="main" id="stage">
   <section class="pane" id="p-summon">
-   <div class="hero" style="--ic:#2f7bff" data-seed="summon"><div class="hero-ic"><svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/></svg></div><div class="hero-tx"><div class="hero-eye"><i></i>Hotkeys<b id="mainChip"></b></div><h2>Open the fan</h2><div class="lead">One shortcut brings the fan up around your cursor, from anywhere on your Mac.</div></div></div>
+   <div class="hero" data-seed="summon"><div class="hero-ic"><svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/></svg></div><div class="hero-tx"><div class="hero-eye"><i></i>Hotkeys<b id="mainChip"></b></div><h2>Open the fan</h2><div class="lead">One shortcut brings the fan up around your cursor, from anywhere on your Mac.</div></div></div>
    <div class="card anim"><h3>Your shortcut</h3><p>Click the box, then press the keys you want. Esc cancels.</p>
     <div class="row"><div class="nm">Summon Koi</div><button class="rec" id="main">...</button><button class="btn ghost" id="reset">Reset</button></div><div class="msg" id="m1"></div></div>
   </section>
   <section class="pane" id="p-apps">
-   <div class="hero" style="--ic:#8b5cf6" data-seed="apps"><div class="hero-ic"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><path d="M16.5 13.5v6M13.5 16.5h6"/></svg></div><div class="hero-tx"><div class="hero-eye"><i></i>Hotkeys<b id="appsChip">0</b></div><h2>App hotkeys</h2><div class="lead">Jump straight to an app from anywhere, like Option S for Safari.</div></div></div>
+   <div class="hero" data-seed="apps"><div class="hero-ic"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><path d="M16.5 13.5v6M13.5 16.5h6"/></svg></div><div class="hero-tx"><div class="hero-eye"><i></i>Hotkeys<b id="appsChip">0</b></div><h2>App hotkeys</h2><div class="lead">Jump straight to an app from anywhere, like Option S for Safari.</div></div></div>
    <div class="card anim"><h3>Your app hotkeys</h3><p>Each one opens its app, or brings it to the front.</p><div id="list"></div><div class="acts"><button class="btn" id="add">Add an app hotkey</button></div><div class="msg" id="m2"></div></div>
   </section>
   <section class="pane" id="p-switch">
-   <div class="hero" style="--ic:#e0559a" data-seed="switch"><div class="hero-ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="8" height="6" rx="1.6"/><rect x="13" y="5" width="8" height="6" rx="1.6"/><rect x="3" y="13" width="8" height="6" rx="1.6"/><rect x="13" y="13" width="8" height="6" rx="1.6"/></svg></div><div class="hero-tx"><div class="hero-eye"><i></i>Hotkeys<b id="swChip">On</b></div><h2>Window switcher</h2><div class="lead">Hold Command and press Tab: every open window, with a live preview. Let go to jump to it.</div></div></div>
+   <div class="hero" data-seed="switch"><div class="hero-ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="8" height="6" rx="1.6"/><rect x="13" y="5" width="8" height="6" rx="1.6"/><rect x="3" y="13" width="8" height="6" rx="1.6"/><rect x="13" y="13" width="8" height="6" rx="1.6"/></svg></div><div class="hero-tx"><div class="hero-eye"><i></i>Hotkeys<b id="swChip">On</b></div><h2>Window switcher</h2><div class="lead">Hold Command and press Tab: every open window, with a live preview. Let go to jump to it.</div></div></div>
    <div class="card anim"><h3>Switching windows</h3><p>Tab and Shift Tab move, the arrow keys and the mouse too. Q quits the app, W closes the window, Esc cancels.</p>
     <div class="row"><div class="nm">Window switcher</div><button class="tg" id="swOn" data-k="switcher"><i></i></button></div>
     <div class="row"><div class="nm">Replace Cmd+Tab<small id="swRepS">Apple's switcher stays out of the way. Off: Option Tab opens Koi's.</small></div><button class="tg" id="swRep" data-k="switchReplace"><i></i></button></div>
@@ -94,41 +110,50 @@ button.tg{border:0;padding:0;margin:0;cursor:default;outline:none;-webkit-appear
     <div class="row"><div class="nm">Include minimized windows</div><button class="tg" id="swMin" data-k="switchMinimized"><i></i></button></div>
    </div>
    <div class="card anim"><h3>Status</h3><p>What macOS lets the switcher do right now.</p>
-    <div class="state"><div class="ri" id="swRi" style="--ic:#10b981"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></div><div><b id="swT">Ready</b><span id="swS"></span></div></div>
-    <div class="state"><div class="ri" id="swPi" style="--ic:#a66be3"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M8 21h8M12 17v4"/></svg></div><div><b id="swPT">Live previews</b><span id="swPS"></span></div></div>
+    <div class="state"><div class="ri" id="swRi"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></div><div><b id="swT">Ready</b><span id="swS"></span></div></div>
+    <div class="state"><div class="ri" id="swPi"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M8 21h8M12 17v4"/></svg></div><div><b id="swPT">Live previews</b><span id="swPS"></span></div></div>
     <div class="acts"><button class="btn" id="swPrev">Turn on previews</button><button class="btn ghost" id="swAcc">Open Accessibility</button></div>
    </div>
   </section>
   <section class="pane" id="p-access">
-   <div class="hero" style="--ic:#10b981" data-seed="access"><div class="hero-ic"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div><div class="hero-tx"><div class="hero-eye"><i></i>Mac<b id="accChip">Not needed</b></div><h2>Permissions</h2><div class="lead">Modifier-only hotkeys like Command + Option need Accessibility. Koi only sees which keys go down, never what you type.</div></div></div>
-   <div class="card anim"><h3>Accessibility</h3><p>Only needed for hotkeys made of modifiers alone.</p><div class="state" id="pstate"><div class="ri" style="--ic:#10b981"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></div><div><b id="permT">Nothing to do</b><span id="permS">None of your hotkeys need it.</span></div></div><button class="btn" id="permGo">Open Accessibility settings</button></div>
+   <div class="hero" data-seed="access"><div class="hero-ic"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div><div class="hero-tx"><div class="hero-eye"><i></i>Mac<b id="accChip">Not needed</b></div><h2>Permissions</h2><div class="lead">Modifier-only hotkeys like Command + Option need Accessibility. Koi only sees which keys go down, never what you type.</div></div></div>
+   <div class="card anim"><h3>Accessibility</h3><p>Only needed for hotkeys made of modifiers alone.</p><div class="state" id="pstate"><div class="ri"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></div><div><b id="permT">Nothing to do</b><span id="permS">None of your hotkeys need it.</span></div></div><button class="btn" id="permGo">Open Accessibility settings</button></div>
   </section>
   <section class="pane" id="p-tips">
-   <div class="hero" style="--ic:#06b6d4" data-seed="tips"><div class="hero-ic"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></div><div class="hero-tx"><div class="hero-eye"><i></i>Koi<b>3 tips</b></div><h2>Good to know</h2><div class="lead">What makes a good shortcut, and how the fan listens.</div></div></div>
-   <div class="tiles anim card" style="padding:12px"><div><span class="ri" style="--ic:#2f7bff"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></span><b>Key combos</b>A modifier plus a key, or an F-key on its own.</div><div><span class="ri" style="--ic:#8b5cf6"><svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/></svg></span><b>Just modifiers</b>Hold two, like Command and Option: it fires the instant both are down.</div><div><span class="ri" style="--ic:#06b6d4"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></span><b>Changed your mind</b>Esc cancels a recording. Nothing is saved until it works.</div></div>
+   <div class="hero" data-seed="tips"><div class="hero-ic"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></div><div class="hero-tx"><div class="hero-eye"><i></i>Koi<b>3 tips</b></div><h2>Good to know</h2><div class="lead">What makes a good shortcut, and how the fan listens.</div></div></div>
+   <div class="tiles anim card" style="padding:12px"><div><span class="ri"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></span><b>Key combos</b>A modifier plus a key, or an F-key on its own.</div><div><span class="ri"><svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/></svg></span><b>Just modifiers</b>Hold two, like Command and Option: it fires the instant both are down.</div><div><span class="ri"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></span><b>Changed your mind</b>Esc cancels a recording. Nothing is saved until it works.</div></div>
+  </section>
+  <section class="pane" id="p-keys">
+   <div class="hero" data-seed="keys"><div class="hero-ic"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg></div><div class="hero-tx"><div class="hero-eye"><i></i>Koi<b>Press ? in the panel</b></div><h2>Shortcuts</h2><div class="lead">Every key Koi listens to, in one place: the fan, the window switcher, the menu-bar panel and this window.</div></div></div>
+   <div class="card anim"><div class="keys" id="keys"></div></div>
+  </section>
+  <section class="pane" id="p-backup">
+   <div class="hero" data-seed="backup"><div class="hero-ic"><svg viewBox="0 0 24 24"><path d="M12 3v11M7.5 9.5L12 14l4.5-4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></div><div class="hero-tx"><div class="hero-eye"><i></i>Koi<b>JSON</b></div><h2>Backup</h2><div class="lead">Save your shortcuts, app hotkeys and look to a file, and bring them back on this Mac or another one.</div></div></div>
+   <div class="card anim"><h3>Export and import</h3><p>The file holds your theme, size, motion, sounds, the fan shortcut, your app hotkeys and the window switcher choices. Nothing else, and nothing leaves your Mac.</p>
+    <div class="acts"><button class="btn" id="exp">Export settings</button><button class="btn ghost" id="imp">Import settings</button></div><div class="msg" id="m3" style="color:var(--fg2)"></div></div>
   </section>
  </main>
 </div>
+<div id="toast"><span id="toastT"></span><button class="btn ghost onink" id="toastU">Undo</button></div>
 <script src="spring.js"></script>
 <script>
 const api=window.koiAPI;let st={main:'',hk:[],apps:[]},rec=null,pane='';
 const qs=new URLSearchParams(location.search);if(qs.get('theme')==='light')document.documentElement.classList.remove('dark');
 const $=id=>document.getElementById(id);
-$('navlogo').innerHTML=KoiMark(30);$('ver').textContent=qs.get('v')||'';
-const GLYPH={summon:'<svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/></svg>',apps:'<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><path d="M16.5 13.5v6M13.5 16.5h6"/></svg>',access:'<svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/></svg>',tips:KoiMark('100%',true),switch:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="8" height="6" rx="1.6"/><rect x="13" y="5" width="8" height="6" rx="1.6"/><rect x="3" y="13" width="8" height="6" rx="1.6"/><rect x="13" y="13" width="8" height="6" rx="1.6"/></svg>'};
+$('navlogo').innerHTML=KoiMark(24);$('ver').textContent=qs.get('v')||'';
+const GLYPH={summon:'<svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/></svg>',apps:'<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><path d="M16.5 13.5v6M13.5 16.5h6"/></svg>',access:'<svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/></svg>',tips:KoiMark('100%',true),keys:'<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg>',backup:'<svg viewBox="0 0 24 24"><path d="M12 3v11M7.5 9.5L12 14l4.5-4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>',switch:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="8" height="6" rx="1.6"/><rect x="13" y="5" width="8" height="6" rx="1.6"/><rect x="3" y="13" width="8" height="6" rx="1.6"/><rect x="13" y="13" width="8" height="6" rx="1.6"/></svg>'};
 document.querySelectorAll('.hero').forEach(h=>{h.dataset.ready='';});
 function go(p){
  if(p===pane)return;pane=p;
  document.querySelectorAll('.nav a').forEach(a=>a.classList.toggle('on',a.dataset.p===p));
  document.querySelectorAll('.pane').forEach(s=>s.classList.toggle('on',s.id==='p-'+p));
- const sec=document.querySelector(`.nav a[data-p="${p}"]`).style.getPropertyValue('--ic');document.body.style.setProperty('--sec',sec);
  const h=document.querySelector('#p-'+p+' .hero');
- if(!h.querySelector('.hb'))KoiHero(h,GLYPH[p],h.dataset.seed);else{h.classList.remove('enter');void h.offsetWidth;h.classList.add('enter')}
+ if(!h.querySelector('.hb'))KoiHero(h,GLYPH[p]||KoiMark('100%',true));else{h.classList.remove('enter');void h.offsetWidth;h.classList.add('enter')}
  document.querySelectorAll('#p-'+p+' .anim').forEach(c=>{c.style.animation='none';void c.offsetWidth;c.style.animation=''});
  $("stage").scrollTop=0;
  if(p==='switch'&&st.sw)renderSw();            // the segmented thumb measures its buttons, so paint once visible
 }
-document.querySelectorAll('.nav a').forEach(a=>{a.onclick=()=>go(a.dataset.p);KoiSpring.jelly(a,1.02,0)});
+document.querySelectorAll('.nav a').forEach((a,i)=>{a.onclick=()=>go(a.dataset.p);KoiSpring.jelly(a);if(i<9)a.insertAdjacentHTML('beforeend','<span class="k">\u2318'+(i+1)+'</span>')});
 const SYM={Command:'⌘',CommandOrControl:'⌘',Control:'⌃',Alt:'⌥',Shift:'⇧'};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const keys=a=>!a?[]:a.split('+').map(p=>SYM[p]||(p==='Space'?'Space':p==='Return'?'↩︎':p));
@@ -144,10 +169,11 @@ function toAccel(e){
 }
 const appTile=h=>h.icon?`<div class="ai im"><img src="${esc(h.icon)}" alt=""></div>`:`<div class="ai">${esc((h.name||'?')[0].toUpperCase())}</div>`;
 function render(){
+ if($('keys'))renderKeys();
  $('main').innerHTML=caps(st.main)+(st.status&&!st.status.main?' <span class="warn">!</span>':'');
  $('mainChip').textContent=keys(st.main).join(' ')||'Not set';$('appsChip').textContent=String(st.hk.length);
  const L=$('list');L.innerHTML='';
- if(!st.hk.length){L.innerHTML='<div class="empty">No app hotkeys yet. Add one and that app is a keystroke away.</div>'}
+ if(!st.hk.length){L.innerHTML='<div class="empty"><div class="ri"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div><div><b>No app hotkeys yet</b>Pick an app below and press the keys you want. It is one keystroke away from then on.</div></div>'}
  st.hk.forEach((h,i)=>{const r=document.createElement('div');r.className='row';const bad=st.status&&st.status.hk[i]===false;
   r.innerHTML=`${appTile(h)}<div class="nm">${esc(h.name)}</div><button class="rec" data-i="${i}" title="${bad?'Not active: another app owns it, or Koi needs Accessibility':''}">${caps(h.acc)}${bad?' <span class="warn">!</span>':''}</button><button class="x" data-x="${i}" title="Remove"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;L.appendChild(r)});
  const p=st.perm||{},h=p.health||'',deaf=h==='deaf'||h==='broken',bad=p.needed&&(!p.trusted||deaf||(!p.hook&&p.err));
@@ -168,15 +194,15 @@ function renderSw(){
  const w=st.sw||{};if(!w.supported&&w.supported!==undefined){$('swChip').textContent='Mac only'}
  setTg($('swOn'),w.on);setTg($('swRep'),w.replace);setTg($('swMin'),w.minimized);setSeg($('swScope'),w.scope);
  $('swChip').textContent=!w.on?'Off':w.status==='ready'?(w.replace?'Cmd Tab':'Option Tab'):w.status==='needs-access'?'Action needed':w.status==='fallback'?'Paused':'On';
- const T={ready:['Ready',w.replace?'Hold Command and press Tab.':'Hold Option and press Tab. Apple keeps Command Tab.','#10b981'],
-  'needs-access':['Koi needs Accessibility','Until then, Apple\u2019s Cmd+Tab keeps working.','#ff8a3d'],
-  fallback:['Using Apple\u2019s Cmd+Tab for now','Koi\u2019s window helper stopped. Koi restarts it by itself; Cmd+Tab never stops working.','#ff8a3d'],
-  bypass:['Using Apple\u2019s Cmd+Tab for now','Koi was busy for a moment, so macOS took Cmd+Tab back. It returns on the next answer.','#ff8a3d'],
-  starting:['Starting','The window helper is waking up.','#5b8cff'],off:['Off','Apple\u2019s Cmd+Tab is untouched.','#8a8fa8']}[w.on?w.status:'off']||['Starting','','#5b8cff'];
+ const T={ready:['Ready',w.replace?'Hold Command and press Tab.':'Hold Option and press Tab. Apple keeps Command Tab.','var(--ok)'],
+  'needs-access':['Koi needs Accessibility','Until then, Apple\u2019s Cmd+Tab keeps working.','var(--warn)'],
+  fallback:['Using Apple\u2019s Cmd+Tab for now','Koi\u2019s window helper stopped. Koi restarts it by itself; Cmd+Tab never stops working.','var(--warn)'],
+  bypass:['Using Apple\u2019s Cmd+Tab for now','Koi was busy for a moment, so macOS took Cmd+Tab back. It returns on the next answer.','var(--warn)'],
+  starting:['Starting','The window helper is waking up.','var(--fg2)'],off:['Off','Apple\u2019s Cmd+Tab is untouched.','var(--fg3)']}[w.on?w.status:'off']||['Starting','','var(--fg2)'];
  $('swT').textContent=T[0];$('swS').textContent=T[1];$('swRi').style.setProperty('--ic',T[2]);
  const scr=w.perm&&w.perm.screen;$('swPT').textContent=scr?'Live previews are on':'Previews are off';
  $('swPS').textContent=scr?'Every window shows a live thumbnail while the switcher is open.':'The switcher shows app icons and titles. Screen Recording adds live thumbnails.';
- $('swPi').style.setProperty('--ic',scr?'#10b981':'#a66be3');$('swPrev').style.display=scr?'none':'';$('swAcc').style.display=w.status==='needs-access'?'':'none';
+ $('swPi').style.setProperty('--ic',scr?'var(--ok)':'var(--fg2)');$('swPrev').style.display=scr?'none':'';$('swAcc').style.display=w.status==='needs-access'?'':'none';
 }
 document.querySelectorAll('#p-switch .tg').forEach(b=>{b.onclick=async()=>{const on=!b.classList.contains('on');setTg(b,on);st.sw=await api.s.sw(b.dataset.k,on);renderSw()}});
 $('swScope').onclick=async e=>{const b=e.target.closest('button');if(!b)return;setSeg($('swScope'),b.dataset.v);st.sw=await api.s.sw('switchScope',b.dataset.v);renderSw()};
@@ -208,20 +234,56 @@ addEventListener('keydown',async e=>{
 $('main').onclick=()=>startRec($('main'),acc=>api.s.setMain(acc));
 $('reset').onclick=async()=>{await api.s.setMain('Alt+Space');refresh()};
 $('permGo').onclick=()=>{const p=st.perm||{};if(p.needed&&(!p.trusted||p.health==='deaf'||p.health==='broken'||(!p.hook&&p.err)))api.s.fixPerm();else api.s.openAccess();setTimeout(refresh,4000)};
-$('add').onclick=async()=>{
- if(!st.apps.length)return;
- const row=document.createElement('div');row.className='row';
- row.innerHTML='<select id="pick">'+st.apps.map((a,i)=>`<option value="${i}">${esc(a.name)}</option>`).join('')+'</select><div class="nm"></div><button class="rec" id="newrec">Record</button><button class="x" id="cancel"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
- const L=$('list');const em=L.querySelector('.empty');if(em)em.remove();L.appendChild(row);row.scrollIntoView({behavior:'smooth',block:'nearest'});
- $('cancel').onclick=()=>{stopRec();render()};
- $('newrec').onclick=()=>startRec($('newrec'),acc=>{const a=st.apps[+$('pick').value];return api.s.addHotkey(acc,a.name,a.path)});
- $('newrec').click();
-};
+$('add').onclick=()=>openPicker();
+// 2.2: a searchable list instead of a long menu: type to filter, arrows to move, Return to pick, then press the keys
+function openPicker(){
+ if(!st.apps.length)return;if($('pick'))return $('pq').focus();
+ const box=document.createElement('div');box.className='pick';box.id='pick';
+ box.innerHTML='<div class="top"><input id="pq" placeholder="Find an app" spellcheck="false" autocomplete="off"><button class="btn ghost" id="pcancel">Cancel</button></div><div class="ls" id="pls"></div>';
+ $('add').parentNode.before(box);$('add').style.display='none';
+ let cur=0,hits=[];
+ const used=new Set(st.hk.map(h=>h.path));
+ const draw=()=>{const q=$('pq').value.trim().toLowerCase();
+  hits=st.apps.filter(a=>!q||a.name.toLowerCase().includes(q)).sort((a,b)=>q?(b.name.toLowerCase().startsWith(q)-a.name.toLowerCase().startsWith(q)):0).slice(0,80);cur=Math.min(cur,Math.max(0,hits.length-1));
+  $('pls').innerHTML=hits.length?hits.map((a,i)=>`<div class="res${i===cur?' cur':''}" data-i="${i}"><span class="ai" style="width:24px;height:24px;font-size:14px;display:grid;place-items:center;border-radius:5px;box-shadow:inset 0 0 0 1px var(--line2)">${esc((a.name[0]||'?').toUpperCase())}</span>${esc(a.name)}${used.has(a.path)?'<small>has a hotkey</small>':''}</div>`).join(''):'<div class="none">No app matches. Try fewer letters.</div>';
+  const c=$('pls').querySelector('.cur');if(c)c.scrollIntoView({block:'nearest'})};
+ const choose=i=>{const a=hits[i];if(!a)return;closePicker();
+  const row=document.createElement('div');row.className='row';row.id='newrow';
+  row.innerHTML=`<div class="ai">${esc((a.name[0]||'?').toUpperCase())}</div><div class="nm">${esc(a.name)}</div><button class="rec" id="newrec">Record</button><button class="x" id="cancel" title="Cancel"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+  const L=$('list');const em=L.querySelector('.empty');if(em)em.remove();L.appendChild(row);row.scrollIntoView({behavior:'smooth',block:'nearest'});
+  $('cancel').onclick=()=>{stopRec();row.remove();render()};
+  $('newrec').onclick=()=>startRec($('newrec'),acc=>api.s.addHotkey(acc,a.name,a.path));
+  $('newrec').click()};
+ const closePicker=()=>{box.remove();$('add').style.display=''};
+ $('pq').oninput=()=>{cur=0;draw()};
+ $('pq').onkeydown=e=>{if(e.key==='ArrowDown'){e.preventDefault();cur=Math.min(hits.length-1,cur+1);draw()}else if(e.key==='ArrowUp'){e.preventDefault();cur=Math.max(0,cur-1);draw()}else if(e.key==='Enter'){e.preventDefault();choose(cur)}else if(e.key==='Escape'){e.preventDefault();closePicker()}};
+ $('pls').onclick=e=>{const r=e.target.closest('[data-i]');if(r)choose(+r.dataset.i)};
+ $('pcancel').onclick=closePicker;
+ draw();$('pq').focus();
+}
+let toastT=null,undoFn=null;
+function toast(t,undo){$('toastT').textContent=t;$('toastU').style.display=undo?'':'none';undoFn=undo||null;$('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').classList.remove('on');undoFn=null},6000)}
+$('toastU').onclick=async()=>{const f=undoFn;undoFn=null;$('toast').classList.remove('on');if(f)await f()};
 $('list').onclick=async e=>{
- const x=e.target.closest('[data-x]');if(x){await api.s.removeHotkey(+x.dataset.x);refresh();return}
+ const x=e.target.closest('[data-x]');if(x){const i=+x.dataset.x,r=await api.s.removeHotkey(i);await refresh();if(r&&r.gone){const g=r.gone;toast('Removed the hotkey for '+g.name+'.',async()=>{const rr=await api.s.restoreHotkey(i,g);if(!rr.ok){const m=$('m2');m.textContent=rr.msg||'Could not bring it back.';setTimeout(()=>m.textContent='',3500)}await refresh();toast('The hotkey for '+g.name+' is back.')})}return}
  const b=e.target.closest('.rec[data-i]');if(b){const i=+b.dataset.i;startRec(b,acc=>api.s.updateHotkey(i,acc))}
 };
 addEventListener('focus',()=>{if(!rec)refresh()});
+// 2.2: the shortcut sheet
+const KS=[['The fan',[['Open or close the fan','__MAIN__'],['Pick a wedge','Left Right'],['Jump to an app, type again to cycle','A to Z'],['More apps','Scroll'],['Open the app','Return'],['Close the fan','Esc']]],
+ ['Window switcher',[['Open, then next window','\u2318 Tab'],['Previous window','\u21e7 Tab'],['Quit that app','Q'],['Close that window','W'],['Cancel','Esc']]],
+ ['Menu-bar panel',[['All shortcuts','?'],['Hotkeys','\u2318 ,'],['Check for updates','\u2318 R'],['Quit Koi','\u2318 Q'],['Close the panel','Esc']]],
+ ['This window',[['Go to a section','\u2318 1 to \u2318 7'],['Close the window','\u2318 W']]]];
+function renderKeys(){$('keys').innerHTML=KS.map(([h,rows])=>'<h4>'+esc(h)+'</h4>'+rows.map(([t,k])=>{const ks=k==='__MAIN__'?keys(st.main):k.split(' ').filter(x=>x&&x!=='to');const txt=k==='__MAIN__'?ks.map(x=>`<kbd>${esc(x)}</kbd>`).join(''):k.split(' to ').map(part=>part.split(' ').map(x=>`<kbd>${esc(x)}</kbd>`).join('')).join(' <span style="color:var(--fg3)">to</span> ');return `<div class="kr"><span>${esc(t)}</span><span>${txt}</span></div>`}).join('')).join('')}
+// 2.2: backup
+const m3=t=>{$('m3').textContent=t;clearTimeout(m3.t);m3.t=setTimeout(()=>$('m3').textContent='',5000)};
+$('exp').onclick=async()=>{const r=await api.s.exportTo();if(r&&r.ok)m3('Saved to '+r.file+'.');else if(r&&!r.canceled)m3(r.msg||'Could not save.')};
+$('imp').onclick=async()=>{const r=await api.s.importFrom();if(r&&r.ok){await refresh();m3('Imported. '+(r.hotkeys===1?'1 app hotkey':r.hotkeys+' app hotkeys')+' and your look are back.')}else if(r&&!r.canceled)m3(r.msg||'Could not import.')};
+// 2.2: keyboard: Command 1 to 8 picks a section, Command W closes, Esc leaves the app picker
+addEventListener('keydown',e=>{if(rec)return;
+ if(e.metaKey&&/^[1-9]$/.test(e.key)){const a=[...document.querySelectorAll('.nav a')][+e.key-1];if(a){e.preventDefault();go(a.dataset.p)}}
+ else if(e.metaKey&&(e.key==='w'||e.key==='W')){e.preventDefault();window.close()}},true);
+if(api.s.onGo)api.s.onGo(p=>{if(document.getElementById('p-'+p))go(p)});
 go(qs.get('p')||'summon');
 refresh();
 window.__go=go;

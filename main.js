@@ -167,7 +167,7 @@ function toggle(){if(sw&&sw.isOpen())return;const t=Date.now();if(t-lastToggle<2
 // itself once after Koi updates to a new version, and from What's new in the menu-bar panel.
 function openTour(mode='tour',from=''){
   if(tour&&!tour.isDestroyed()){tour.focus();return}
-  tour=new BrowserWindow({width:1280,height:800,minWidth:900,minHeight:600,titleBarStyle:'hiddenInset',backgroundColor:'#0a0c15',show:false,
+  tour=new BrowserWindow({width:1280,height:800,minWidth:900,minHeight:600,titleBarStyle:'hiddenInset',backgroundColor:'#0d0c0a',show:false,
     webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,autoplayPolicy:'no-user-gesture-required'}});
   tour.once('ready-to-show',()=>tour.show());
   tour.loadFile(path.join(__dirname,'renderer','app.html'),{query:{mode:mode==='new'?'new':'tour',v:app.getVersion(),from:String(from||'')}});
@@ -333,16 +333,24 @@ ipcMain.handle('perm:action',(_e,a)=>{
   return permState();
 });
 const winOpts=(w,h,bg)=>({width:w,height:h,titleBarStyle:'hiddenInset',backgroundColor:bg,show:false,webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false}});
-function openSettings(){
-  if(settingsWin&&!settingsWin.isDestroyed()){settingsWin.focus();return}
-  settingsWin=new BrowserWindow({...winOpts(940,700,S.theme==='light'?'#f5f6fb':'#0a0c15'),minWidth:780,minHeight:560});
+// 2.2: the Hotkeys window remembers its size and place (on a display that still exists), and can open on a pane.
+const BG=()=>S.theme==='light'?'#f6f3ed':'#0d0c0a';
+function savedBounds(){const b=S.hkBounds;if(!b||!(b.width>=780&&b.height>=560))return null;
+  try{const ok=screen.getAllDisplays().some(d=>{const a=d.workArea;return b.x+80>=a.x&&b.y>=a.y-10&&b.x+80<=a.x+a.width&&b.y+40<=a.y+a.height});return ok?b:{width:b.width,height:b.height}}catch(e){return null}}
+function openSettings(pane){
+  if(settingsWin&&!settingsWin.isDestroyed()){if(pane)try{settingsWin.webContents.send('koi:s:go',pane)}catch(e){}settingsWin.show();settingsWin.focus();return}
+  const sb=savedBounds();
+  settingsWin=new BrowserWindow({...winOpts(940,700,BG()),minWidth:780,minHeight:560,...(sb||{})});
   settingsWin.once('ready-to-show',()=>settingsWin.show());
-  settingsWin.loadFile(path.join(__dirname,'renderer','settings.html'),{query:{theme:S.theme,v:app.getVersion()}});
-  settingsWin.on('closed',()=>{settingsWin=null;recording=false;resetKeys();reg();sendPop()});   // closing mid-recording must not leave chords paused
+  settingsWin.loadFile(path.join(__dirname,'renderer','settings.html'),{query:{theme:S.theme,v:app.getVersion(),p:pane||''}});
+  let bt=null;const keep=()=>{clearTimeout(bt);bt=setTimeout(()=>{if(settingsWin&&!settingsWin.isDestroyed()&&!settingsWin.isMinimized()){S.hkBounds=settingsWin.getBounds();saveSoon()}},400)};
+  settingsWin.on('resize',keep);settingsWin.on('move',keep);
+  settingsWin.on('close',()=>{try{if(!settingsWin.isMinimized())S.hkBounds=settingsWin.getBounds();saveSoon()}catch(e){}});
+  settingsWin.on('closed',()=>{clearTimeout(bt);settingsWin=null;recording=false;resetKeys();reg();sendPop()});   // closing mid-recording must not leave chords paused
 }
 function openAbout(){
   if(aboutWin&&!aboutWin.isDestroyed()){aboutWin.focus();return}
-  aboutWin=new BrowserWindow({...winOpts(560,620,'#0a0c15'),resizable:false,minimizable:false,maximizable:false});
+  aboutWin=new BrowserWindow({...winOpts(560,620,BG()),resizable:false,minimizable:false,maximizable:false});
   aboutWin.once('ready-to-show',()=>aboutWin.show());
   aboutWin.loadFile(path.join(__dirname,'renderer','about.html'),{query:{v:app.getVersion(),theme:S.theme}});
   aboutWin.on('closed',()=>{aboutWin=null});
@@ -400,6 +408,8 @@ ipcMain.on('pop:set',(_e,k,v)=>{
 ipcMain.on('pop:action',(_e,a)=>{
   if(a==='open'){hidePopover();setTimeout(()=>showOverlay(),200)}
   else if(a==='hotkeys'){hidePopover();openSettings()}
+  else if(a==='shortcuts'){hidePopover();openSettings('keys')}
+  else if(a==='close'){hidePopover()}
   else if(a==='tour'){hidePopover();openTour()}
   else if(a==='whatsnew'){hidePopover();openTour('new')}
   else if(a==='about'){hidePopover();openAbout()}
@@ -448,7 +458,40 @@ ipcMain.handle('koi:s:update',(_e,i,acc)=>{
   if(norm(acc)!==norm(S.hotkeys[i].acc)&&!canRegister(acc)){reg();return {ok:false,msg:'macOS or another app already owns that shortcut.',where:'m2'}}
   S.hotkeys[i].acc=acc;saveSoon();reg();return {ok:true};
 });
-ipcMain.handle('koi:s:remove',(_e,i)=>{S.hotkeys.splice(i,1);saveSoon();reg();return {ok:true}});
+ipcMain.handle('koi:s:remove',(_e,i)=>{const gone=S.hotkeys.splice(i,1)[0];saveSoon();reg();return {ok:true,gone:gone||null}});
+// 2.2: Undo puts a removed app hotkey back where it was (if nothing else took its keys meanwhile)
+ipcMain.handle('koi:s:restore',(_e,i,h)=>{
+  if(!h||!validAcc(h.acc)||typeof h.path!=='string'||!h.path.endsWith('.app'))return {ok:false};
+  if(taken(h.acc,-1))return {ok:false,msg:'Something else uses those keys now.',where:'m2'};
+  S.hotkeys.splice(Math.max(0,Math.min(S.hotkeys.length,+i||0)),0,{acc:h.acc,name:String(h.name||''),path:h.path});saveSoon();reg();return {ok:true};
+});
+// 2.2: export and import settings as a small JSON file (theme, size, motion, sound, shortcuts, app hotkeys, switcher)
+const XKEYS=['theme','size','speed','sound','shortcut','hotkeys','autoDownload','switcher','switchReplace','switchScope','switchMinimized'];
+function exportData(){const o={};XKEYS.forEach(k=>{o[k]=S[k]});return {koi:'settings',version:app.getVersion(),saved:new Date().toISOString(),settings:o}}
+function importData(d){
+  const x=d&&d.koi==='settings'&&d.settings;if(!x||typeof x!=='object')return {ok:false,msg:'That file is not a Koi settings file.'};
+  if(x.theme==='light'||x.theme==='dark')S.theme=x.theme;
+  if([.85,1,1.2,1.4].includes(+x.size))S.size=+x.size;
+  if([.7,1,1.3].includes(+x.speed))S.speed=+x.speed;
+  if(typeof x.sound==='boolean')S.sound=x.sound;
+  if(typeof x.autoDownload==='boolean')S.autoDownload=x.autoDownload;
+  ['switcher','switchReplace','switchMinimized'].forEach(k=>{if(typeof x[k]==='boolean')S[k]=x[k]});
+  if(x.switchScope==='all'||x.switchScope==='space')S.switchScope=x.switchScope;
+  if(typeof x.shortcut==='string'&&validAcc(x.shortcut))S.shortcut=x.shortcut;
+  let n=0;if(Array.isArray(x.hotkeys)){S.hotkeys=x.hotkeys.filter(h=>h&&validAcc(h.acc)&&typeof h.path==='string'&&h.path.endsWith('.app')).slice(0,60).map(h=>({acc:h.acc,name:String(h.name||path.basename(h.path,'.app')),path:h.path}));n=S.hotkeys.length}
+  saveSoon();reg();sendPop();sendSettings();
+  if(SW_OK){try{if(S.switcher!==false)sw.revive();else sw.stop()}catch(e){}}
+  if(overlay&&!overlay.isDestroyed())overlay.webContents.send('koi:settings',pub());
+  return {ok:true,hotkeys:n};
+}
+ipcMain.handle('koi:s:export',async(e,file)=>{
+  if(!(process.env.KOI_TEST&&typeof file==='string')){const {dialog}=require('electron');const r=await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender),{title:'Export Koi settings',defaultPath:path.join(app.getPath('documents'),'Koi settings.json'),filters:[{name:'Koi settings',extensions:['json']}]});if(r.canceled||!r.filePath)return {ok:false,canceled:true};file=r.filePath}
+  try{await fsp.writeFile(file,JSON.stringify(exportData(),null,2));return {ok:true,file:path.basename(file)}}catch(err){return {ok:false,msg:'Koi could not write that file.'}}
+});
+ipcMain.handle('koi:s:import',async(e,file)=>{
+  if(!(process.env.KOI_TEST&&typeof file==='string')){const {dialog}=require('electron');const r=await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender),{title:'Import Koi settings',properties:['openFile'],filters:[{name:'Koi settings',extensions:['json']}]});if(r.canceled||!r.filePaths[0])return {ok:false,canceled:true};file=r.filePaths[0]}
+  try{const t=await fsp.readFile(file,'utf8');if(t.length>200000)return {ok:false,msg:'That file is too big to be Koi settings.'};return importData(JSON.parse(t))}catch(err){return {ok:false,msg:'That file is not a Koi settings file.'}}
+});
 ipcMain.on('koi:tourDone',(_e,kind)=>{
   const wasSeen=S.tourSeen;S.tourSeen=true;S.newSeen=app.getVersion();saveSoon();
   if(tour&&!tour.isDestroyed())tour.close();

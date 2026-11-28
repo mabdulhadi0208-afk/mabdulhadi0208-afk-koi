@@ -5,7 +5,7 @@ bloom around the cursor in a glass fan: point at a wedge or type a letter, scrol
 
 - Opens instantly: the app list, icons and running dots are cached (icons on disk, keyed by app and version) and refresh in the background
 - Real app icons, running-app dots, apps ranked by what you use most
-- Lumen's design language: its palette, liquid glass and hero banners; a hub in the app's own colour, magnetic lens, jelly springs, quick actions (New window, Hide, Quit)
+- The family look (Maison, as in Lumen and Drop): warm paper by day, deep ink at night, serif titles, one emerald accent, a flow hover on every button; a magnetic lens, jelly springs, quick actions (New window, Hide, Quit)
 - Dark and light, four sizes, three speeds, glass sounds (off by default)
 - Zero cost while closed: the fan window really hides, nothing loops or polls
 - First launch plays a cinematic intro and a full tutorial (replay any time from the menu-bar icon)
@@ -16,6 +16,8 @@ bloom around the cursor in a glass fan: point at a wedge or type a letter, scrol
 Drag Koi to Applications. Koi is ad-hoc signed (not notarized by Apple). If macOS says it is "damaged" or can't be opened, double-click **Fix-Koi-if-damaged.command** in the DMG (or run `xattr -cr /Applications/Koi.app`), then open it.
 
 ## Hotkeys
+Press **?** in the menu-bar panel for every shortcut. **Backup** in the Hotkeys window exports your settings and app hotkeys to a JSON file and imports them on any Mac.
+
 Menu-bar icon, then **Hotkeys** lets you record your own shortcut for opening the fan, plus global hotkeys that jump straight to any app (for example Option S for Safari). Modifier-only hotkeys (hold Command and Option) need Accessibility permission; Koi's key hook runs in its own small process, only while such a hotkey is set, and only ever sees key codes.
 
 ## Develop, test, build
