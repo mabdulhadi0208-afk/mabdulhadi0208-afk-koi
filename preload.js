@@ -48,6 +48,10 @@ contextBridge.exposeInMainWorld('koiAPI',{
     onHide:cb=>ipcRenderer.on('perm:hide',()=>cb()),
     action:a=>ipcRenderer.invoke('perm:action',a)
   },
+  ui:{
+    get:()=>ipcRenderer.invoke('koi:ui:get'),
+    onChanged:cb=>ipcRenderer.on('koi:ui:sounds',(_e,v)=>cb(v))
+  },
   pop:{
     get:()=>ipcRenderer.invoke('pop:get'),
     onState:cb=>sub('pop:state',cb),

@@ -57,6 +57,7 @@ html,body{background:transparent;overflow:hidden}
  </div>
  <div class="sec it">General</div>
  <div class="res it" id="r-sound"><div class="ri"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg></div>Glass sounds<div class="tg" id="t-sound"><i></i></div></div>
+ <div class="res it" id="r-ui"><div class="ri"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M16 12h.01M19 12h.01"/></svg></div>Interface sounds<div class="tg" id="t-ui"><i></i></div></div>
  <div class="res it" id="r-login"><div class="ri"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg></div>Open at login<div class="tg" id="t-login"><i></i></div></div>
  <div class="res it" id="r-auto"><div class="ri"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg></div>Download updates<div class="tg" id="t-auto"><i></i></div></div>
  <div class="res it" data-a="hotkeys"><div class="ri"><svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/></svg></div>Hotkeys<span class="r" id="hkr"></span></div>
@@ -70,11 +71,11 @@ html,body{background:transparent;overflow:hidden}
  </div>
  <div class="foot it"><span><b>Koi</b>&nbsp; <span id="ft">lives in your menu bar</span></span><a data-a="repo" class="lnk">Release notes</a></div>
 </div></div>
-<script src="spring.js"></script>
+<script src="spring.js"></script><script src="uisound.js"></script>
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],api=window.koiAPI&&window.koiAPI.pop,{Sp,jelly}=KoiSpring;
 $('#hart').innerHTML=KoiMark('100%',true);$('#tile').innerHTML=KoiMark(36,false,true);$('#openmk').innerHTML=KoiMark(24,false,true);
-let S={theme:'dark',size:1,speed:1.3,sound:false,login:false,autoDownload:true,shortcut:'⌥ Space',version:'2.0.0',upd:{status:'idle'}};
+let S={theme:'dark',size:1,speed:1.3,sound:false,login:false,autoDownload:true,uiSounds:true,shortcut:'⌥ Space',version:'2.0.0',upd:{status:'idle'}};
 const segs={};
 function mkSeg(id,key){const el=$('#'+id),th=el.querySelector('.th'),btns=[...el.querySelectorAll('button')];
  const sx=new Sp(0,300,22),sq=new Sp(0,380,21.4);
@@ -91,7 +92,7 @@ function mkToggle(row,tg,key){const el=$('#'+tg),th=el.querySelector('i');const 
  const upd=on=>{el.classList.toggle('on',!!on);x.set(on?18:0)};
  $('#'+row).onclick=()=>{S[key]=!S[key];upd(S[key]);q.kick(S[key]?4:-4);api&&api.set(key,S[key]);tick()};
  upd.init=on=>{el.classList.toggle('on',!!on);x.jump(on?18:0)};return upd}
-const tSound=mkToggle('r-sound','t-sound','sound'),tLogin=mkToggle('r-login','t-login','login'),tAuto=mkToggle('r-auto','t-auto','autoDownload');
+const tSound=mkToggle('r-sound','t-sound','sound'),tLogin=mkToggle('r-login','t-login','login'),tAuto=mkToggle('r-auto','t-auto','autoDownload'),tUi=mkToggle('r-ui','t-ui','uiSounds');
 $$('.res').forEach(r=>jelly(r,1.015,-1));jelly($('#upgo'),1.05);
 const panel=$('#panel');const ps=new Sp(.86,300,22),py=new Sp(-12,300,22),po=new Sp(0,320,28);
 const apPanel=()=>{panel.style.opacity=Math.max(0,Math.min(1,po.x));panel.style.transform=`translateY(${py.x}px) scale(${ps.x})`};ps.cb=py.cb=po.cb=apPanel;
@@ -107,7 +108,7 @@ function render(){
  document.documentElement.classList.toggle('dark',S.theme!=='light');
  $('#ver').textContent='Version '+(S.version||'2.0.0');
  $('#wnr').textContent=S.version?'in '+S.version:'';
- segs.theme(S.theme);segs.size(S.size);segs.speed(S.speed);tSound.init(S.sound);tLogin.init(S.login);tAuto.init(S.autoDownload);
+ segs.theme(S.theme);segs.size(S.size);segs.speed(S.speed);tSound.init(S.sound);tLogin.init(S.login);tAuto.init(S.autoDownload);tUi.init(S.uiSounds!==false);if(window.KoiSound)KoiSound.set(S.uiSounds!==false);
  const caps=String(S.shortcut||'').split(' ').filter(Boolean).map(k=>`<kbd>${k.replace(/[<>&]/g,'')}</kbd>`).join('');
  $('#ki').innerHTML=caps;$('#hkr').innerHTML=caps;
  const u=S.upd||{},pill=$('#pill'),ub=$('#upb'),st=u.status,v=String(u.latest||'').replace(/^v/,'');pill.className='pill';

@@ -9,7 +9,7 @@ const {Switcher}=require('./switcher');
 
 let tray=null,overlay=null,tour=null,settingsWin=null,aboutWin=null,popWin=null,popShown=false,lastPopHide=0,trayFrames=[],trayTimer=null,shown=false,lastToggle=0,hideT=null;
 const DEF={theme:'dark',size:1,speed:1.3,sound:false,shortcut:'Alt+Space',hotkeys:[],tourSeen:false,newSeen:'',usage:{},autoDownload:true,updateCard:true,skipped:null,
-  switcher:true,switchReplace:true,switchScope:'all',switchMinimized:true,swScreenAsked:false};
+  uiSounds:true,switcher:true,switchReplace:true,switchScope:'all',switchMinimized:true,swScreenAsked:false};
 let S={...DEF};
 const SF=()=>path.join(app.getPath('userData'),'koi-settings.json');
 const load=()=>{try{S={...DEF,...JSON.parse(fs.readFileSync(SF(),'utf8'))}}catch(e){}if(!S.migFast){S.speed=1.3;S.migFast=true;saveSoon()}};
@@ -365,7 +365,7 @@ function animateTray(open){
   trayTimer=setInterval(()=>{tray.setImage(trayFrames[seq[i++]]);if(i>=seq.length){clearInterval(trayTimer);trayTimer=null}},34);
 }
 function setBadge(on){try{tray&&tray.setTitle(on?' ↑':'')}catch(e){}}
-function popState(){return {theme:S.theme,size:S.size,speed:S.speed,sound:!!S.sound,login:!!app.getLoginItemSettings().openAtLogin,autoDownload:S.autoDownload!==false,shortcut:label(),version:app.getVersion(),upd:updater.snapshot(),apps:catalog.length,hk:S.hotkeys.length}}
+function popState(){return {theme:S.theme,size:S.size,speed:S.speed,sound:!!S.sound,login:!!app.getLoginItemSettings().openAtLogin,autoDownload:S.autoDownload!==false,uiSounds:S.uiSounds!==false,shortcut:label(),version:app.getVersion(),upd:updater.snapshot(),apps:catalog.length,hk:S.hotkeys.length}}
 function sendPop(){if(popWin&&!popWin.isDestroyed())popWin.webContents.send('pop:state',popState())}
 const POPW=372;
 function makePopover(){
@@ -393,6 +393,7 @@ function togglePopover(){if(popShown)hidePopover();else if(Date.now()-lastPopHid
 ipcMain.on('koi:hide',()=>hideNow());                 // the fan finished folding
 ipcMain.on('koi:iconBad',(_e,p)=>{if(typeof p==='string'&&iconIdx[p]){delete iconIdx[p];const a=catalog.find(x=>x.path===p);if(a)extractIcon(a).then(pushIfChanged)}});
 ipcMain.handle('pop:get',()=>popState());
+ipcMain.handle('koi:ui:get',()=>S.uiSounds!==false);
 ipcMain.on('pop:size',(_e,h)=>{if(popWin&&!popWin.isDestroyed()&&h>100&&h<1000)popWin.setSize(POPW,Math.round(h))});
 ipcMain.on('pop:set',(_e,k,v)=>{
   if(k==='theme'&&(v==='light'||v==='dark'))S.theme=v;
@@ -400,6 +401,7 @@ ipcMain.on('pop:set',(_e,k,v)=>{
   else if(k==='speed'&&[.7,1,1.3].includes(+v))S.speed=+v;
   else if(k==='sound')S.sound=!!v;
   else if(k==='autoDownload')S.autoDownload=!!v;
+  else if(k==='uiSounds'){S.uiSounds=!!v;BrowserWindow.getAllWindows().forEach(w=>{try{w.webContents.send('koi:ui:sounds',S.uiSounds)}catch(e){}})}
   else if(k==='login'){S.login=!!v;try{app.setLoginItemSettings({openAtLogin:!!v})}catch(e){}}
   else return;
   saveSoon();
@@ -466,7 +468,7 @@ ipcMain.handle('koi:s:restore',(_e,i,h)=>{
   S.hotkeys.splice(Math.max(0,Math.min(S.hotkeys.length,+i||0)),0,{acc:h.acc,name:String(h.name||''),path:h.path});saveSoon();reg();return {ok:true};
 });
 // 2.2: export and import settings as a small JSON file (theme, size, motion, sound, shortcuts, app hotkeys, switcher)
-const XKEYS=['theme','size','speed','sound','shortcut','hotkeys','autoDownload','switcher','switchReplace','switchScope','switchMinimized'];
+const XKEYS=['theme','size','speed','sound','uiSounds','shortcut','hotkeys','autoDownload','switcher','switchReplace','switchScope','switchMinimized'];
 function exportData(){const o={};XKEYS.forEach(k=>{o[k]=S[k]});return {koi:'settings',version:app.getVersion(),saved:new Date().toISOString(),settings:o}}
 function importData(d){
   const x=d&&d.koi==='settings'&&d.settings;if(!x||typeof x!=='object')return {ok:false,msg:'That file is not a Koi settings file.'};
@@ -474,6 +476,7 @@ function importData(d){
   if([.85,1,1.2,1.4].includes(+x.size))S.size=+x.size;
   if([.7,1,1.3].includes(+x.speed))S.speed=+x.speed;
   if(typeof x.sound==='boolean')S.sound=x.sound;
+  if(typeof x.uiSounds==='boolean'){S.uiSounds=x.uiSounds;BrowserWindow.getAllWindows().forEach(w=>{try{w.webContents.send('koi:ui:sounds',S.uiSounds)}catch(e){}})}
   if(typeof x.autoDownload==='boolean')S.autoDownload=x.autoDownload;
   ['switcher','switchReplace','switchMinimized'].forEach(k=>{if(typeof x[k]==='boolean')S[k]=x[k]});
   if(x.switchScope==='all'||x.switchScope==='space')S.switchScope=x.switchScope;

@@ -23,7 +23,7 @@ body{padding:40px 22px 20px}
 <div class="glance"><div class="gl"><span class="ri"><svg viewBox="0 0 24 24"><path d="M12 12L6 5M12 12h8M12 12l-6 7"/></svg></span><div><b>8</b><span>wedges per page</span></div></div><div class="gl"><span class="ri"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7v5l3 2"/></svg></span><div><b>Zero</b><span>loops while closed</span></div></div><div class="gl"><span class="ri"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></span><div><b>3 s</b><span>to update</span></div></div></div>
 <div class="acts"><button class="btn" id="upd">Check for updates</button><button class="btn ghost" id="notes">Release notes</button></div>
 <div class="fine">No emojis, no tracking, no network except the update check.</div>
-<script src="spring.js"></script>
+<script src="spring.js"></script><script src="uisound.js"></script>
 <script>
 const q=new URLSearchParams(location.search),api=window.koiAPI&&window.koiAPI.pop;
 if(q.get('theme')==='light')document.documentElement.classList.remove('dark');

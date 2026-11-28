@@ -15,7 +15,10 @@ hairlines, solid surfaces with at most one soft shadow, Instrument Serif for big
 (`renderer/fonts`, OFL), and ONE accent, deep emerald #1f6b52. No rainbow, colour gradients, glow, blur or backdrop-filter.
 Every button, row, tab and menu item gets the flow hover (`koi.css`, the `KoiFlow` selector in `spring.js`): its label,
 icons and key caps must keep 3:1 contrast against the fill. `test/flow.js` checks this for real in every window, light
-and dark, plus the CSS rules above.
+and dark, plus the CSS rules above, and (2.2.1) that every fill stays clipped inside its control (pixel diff),
+also in the film at real window sizes. Flow timing lives in `--flow-in` / `--flow-out` (koi.css, app.html).
+Interface sounds (2.2.1, the family SOUNDS spec): `renderer/uisound.js`, setting `uiSounds` (on by default), no
+AudioContext before a gesture, suspended when quiet; `test/sounds.js` checks it.
 
 Window switcher (2.1): `native/koi-switch.swift` (built by `native/build.sh` in CI, shipped as Koi.app/Contents/MacOS/koi-switch)
 owns the Cmd+Tab event tap; `switcher.js` owns the logic; `renderer/switcher.html` is the panel. Apple's Cmd+Tab must

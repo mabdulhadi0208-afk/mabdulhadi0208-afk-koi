@@ -22,8 +22,8 @@ const R = path.join(__dirname, '..', 'renderer');
 // in the page: list the visible flow controls, and measure one after it has been hovered
 const LIST = `(()=>{const sel=window.KoiFlow;if(!sel)return [];return [...document.querySelectorAll(sel)].map((e,i)=>{e.dataset.fi=i;const r=e.getBoundingClientRect(),cs=getComputedStyle(e);
   let op=1;for(let n=e;n;n=n.parentElement)op*=+getComputedStyle(n).opacity;
-  const vis=r.width>8&&r.height>8&&cs.visibility!=='hidden'&&cs.display!=='none'&&op>.5&&r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth&&!e.closest('[style*="display: none"]');
-  return vis?{i,x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2),name:(e.textContent||e.id||e.className).trim().replace(/\\s+/g,' ').slice(0,28)}:null}).filter(Boolean)})()`;
+  const vis=r.width>8&&r.height>8&&cs.visibility!=='hidden'&&cs.display!=='none'&&op>.5&&r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth&&!e.closest('[style*="display: none"]')&&(()=>{const h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!h&&(h===e||e.contains(h))})();
+  return vis?{i,x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2),r:{x:r.left,y:r.top,w:r.width,h:r.height},pos:cs.position,ov:cs.overflowX+'/'+cs.overflowY,name:(e.textContent||e.id||e.className).trim().replace(/\\s+/g,' ').slice(0,28)}:null}).filter(Boolean)})()`;
 const MEASURE = i => `(()=>{const e=document.querySelector('[data-fi="${i}"]');if(!e)return null;
   const parse=c=>{let m=/rgba?\\(([^)]+)\\)/.exec(c);if(m){const p=m[1].split(/[ ,\\/]+/).filter(Boolean).map(Number);return [p[0],p[1],p[2],p.length>3?p[3]:1]}
     m=/color\\(srgb ([^)]+)\\)/.exec(c);if(m){const p=m[1].split(/[ \\/]+/).filter(Boolean).map(Number);return [p[0]*255,p[1]*255,p[2]*255,p.length>3?p[3]:1]}return null};
@@ -39,20 +39,41 @@ const MEASURE = i => `(()=>{const e=document.querySelector('[data-fi="${i}"]');i
     const hasText=[...d.childNodes].some(n=>n.nodeType===3&&n.textContent.trim());const isIcon=d.tagName==='svg';if(hasText||isIcon||d.tagName==='KBD')check(d,d.tagName.toLowerCase()+(d.className&&typeof d.className==='string'?'.'+d.className.split(' ')[0]:''))}
   return {scale:+sc.toFixed(2),worst:+worst.toFixed(2),what}})()`;
 
-async function hoverAll(w, tag, max = 40) {
+// 2.2.1: the fill must stay inside its control. In 2.2.0 a later `all:unset` in the film undid the clip, and the fill of
+// Done grew across the whole window. So every control must be positioned and clip, and a pixel diff around it at full
+// fill must show nothing changed outside its box.
+async function grab(wc, rr) { const img = await wc.capturePage(rr); const sz = img.getSize(), f = rr.width ? sz.width / rr.width : 1; return { b: img.toBitmap(), w: sz.width, h: sz.height, f }; }
+function outside(a, b, rr, br, pad = 3) {
+  if (a.w !== b.w || a.h !== b.h) return -1; let n = 0;
+  for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) {
+    const cx = rr.x + x / a.f, cy = rr.y + y / a.f;
+    if (cx > br.x - pad && cx < br.x + br.w + pad && cy > br.y - pad && cy < br.y + br.h + pad) continue;
+    const i = (y * a.w + x) * 4; if (Math.abs(a.b[i] - b.b[i]) + Math.abs(a.b[i + 1] - b.b[i + 1]) + Math.abs(a.b[i + 2] - b.b[i + 2]) > 60) n++;
+  }
+  return n;
+}
+async function hoverAll(w, tag, max = 40, shotName = '') {
   const wc = w.webContents; let list = await wc.executeJavaScript(LIST).catch(() => []);
   list = list.slice(0, max); let bad = [], n = 0;
+  const [W, H] = w.getContentSize();
   for (const it of list) {
-    wc.sendInputEvent({ type: 'mouseMove', x: 1, y: 1 }); await sleep(40);
-    wc.sendInputEvent({ type: 'mouseMove', x: it.x, y: it.y }); await sleep(520);
+    if (it.pos === 'static' || !/hidden|clip/.test(it.ov)) bad.push(`${it.name}: fill not clipped (position ${it.pos}, overflow ${it.ov})`);
+    const m = 40, rr = { x: Math.max(0, Math.floor(it.r.x - m)), y: Math.max(0, Math.floor(it.r.y - m)) }; rr.width = Math.min(W - rr.x, Math.ceil(it.r.w + 2 * m)); rr.height = Math.min(H - rr.y, Math.ceil(it.r.h + 2 * m));
+    wc.sendInputEvent({ type: 'mouseMove', x: 1, y: 1 }); await sleep(560);
+    const before = await grab(wc, rr);
+    wc.sendInputEvent({ type: 'mouseMove', x: it.x, y: it.y }); await sleep(900);
     const r = await wc.executeJavaScript(MEASURE(it.i)).catch(e => ({ err: e.message }));
+    const after = await grab(wc, rr);
+    const leak = outside(before, after, rr, it.r);
+    if (leak > 12) bad.push(`${it.name}: the fill leaks outside the control (${leak} px)`);
+    if (shotName && /Done|Start using/.test(it.name) && SHOTS) fs.writeFileSync(path.join(SHOTS, shotName + '-done-hover.png'), (await wc.capturePage()).toPNG());
     if (!r || r.skip || r.err) continue;
     n++;
     if (r.scale < .95) bad.push(`${it.name}: fill did not grow (${r.scale})`);
     else if (r.worst < 3) bad.push(`${it.name}: ${r.what} ${r.worst}:1`);
   }
   wc.sendInputEvent({ type: 'mouseMove', x: 1, y: 1 });
-  ok(n > 0 && !bad.length, `${tag}: ${n} flow controls fill on hover and keep 3:1 contrast` + (bad.length ? ' | ' + bad.slice(0, 5).join(' | ') : ''));
+  ok(n > 0 && !bad.length, `${tag}: ${n} flow controls fill on hover, stay clipped inside their box and keep 3:1 contrast` + (bad.length ? ' | ' + bad.slice(0, 5).join(' | ') : ''));
 }
 async function shot(w, name) {
   if (!SHOTS || !w || w.isDestroyed()) return;
@@ -62,7 +83,8 @@ async function shot(w, name) {
 app.whenReady().then(async () => {
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
   const T = global.__koiTest; await sleep(2500);
-  for (const theme of ['light', 'dark']) {
+  const ONLY = process.env.KOI_FLOW_ONLY || '';   // 'film' runs only the film checks (to prove the test catches 2.2.0)
+  for (const theme of (ONLY ? [] : ['light', 'dark'])) {
     T.state().S.theme = theme;
     // the menu-bar panel
     const pw = await T.popover({ theme }); await sleep(1500);
@@ -95,6 +117,26 @@ app.whenReady().then(async () => {
     T.closeCard(); await sleep(600);
   }
 
+  // ---- the film (2.2.1): What is new runs to its end card at real window sizes, motion on and reduced; every button
+  // there (Done, Watch the full tour, Skip) must keep its fill inside itself, and the content must stay visible ----
+  for (const [fw, fh, reduce] of [[1520, 950, false], [1280, 800, true], [1920, 1080, false]]) {
+    ipcMain.emit('pop:action', { sender: null }, 'whatsnew'); await sleep(1200);
+    const tw = T.tourWin(); if (!tw) { ok(false, 'the film window opens'); continue; }
+    tw.setContentSize(fw, fh); tw.center();
+    if (reduce) { try { tw.webContents.debugger.attach(); await tw.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }); } catch (e) {} }
+    const tag = `film ${fw}x${fh}${reduce ? ' reduced motion' : ''}`;
+    await sleep(3500); if (SHOTS) fs.writeFileSync(path.join(SHOTS, `film-${fw}x${fh}${reduce ? '-reduced' : ''}-whatsnew.png`), (await tw.webContents.capturePage()).toPNG());
+    let end = false; for (let k = 0; k < 40 && !end; k++) { await sleep(500); end = await tw.webContents.executeJavaScript(`!!document.getElementById('st')&&+getComputedStyle(document.querySelector('#scene .btns')).opacity>.95`).catch(() => false); }
+    ok(end, `${tag}: the film reaches its end card with Done`);
+    const view = await tw.webContents.executeJavaScript(`(()=>{const W=innerWidth,H=innerHeight,big=[...document.querySelectorAll('#film *')].filter(e=>{const r=e.getBoundingClientRect(),cs=getComputedStyle(e);return +cs.opacity>.2&&cs.visibility!=='hidden'&&r.width>W*1.05&&r.height>H*.6&&!e.matches('#bk,#vig,#scene,.pools,.bar,#pg,.wmk,.wmk *')});
+      const t=document.getElementById('st').getBoundingClientRect(),hit=document.elementFromPoint(t.left+t.width/2,t.top+t.height/2);return {big:big.map(e=>e.tagName+'.'+e.className).slice(0,4),doneOnTop:!!hit&&!!hit.closest('#st')}})()`);
+    ok(!view.big.length && view.doneOnTop, `${tag}: nothing oversized covers the scene, Done is on top (${JSON.stringify(view)})`);
+    if (SHOTS) fs.writeFileSync(path.join(SHOTS, `film-${fw}x${fh}${reduce ? '-reduced' : ''}-end.png`), (await tw.webContents.capturePage()).toPNG());
+    await hoverAll(tw, tag, 12, `film-${fw}x${fh}${reduce ? '-reduced' : ''}`);
+    tw.close(); await sleep(600);
+  }
+
+  if (ONLY === 'film') { out(fails ? `DONE with ${fails} FAIL` : 'DONE all PASS'); app.exit(fails ? 1 : 0); return; }
   // ---- 2.2 features ----
   T.state().S.theme = 'dark';
   T.setHotkeys('Alt+Space', [{ acc: 'Control+Alt+S', name: 'Safari', path: '/Applications/Safari.app' }, { acc: 'Control+Alt+T', name: 'Terminal', path: '/Applications/Terminal.app' }]);

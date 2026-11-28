@@ -21,7 +21,10 @@
   --font:"Geist",-apple-system,BlinkMacSystemFont,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
   --serif:"Instrument Serif","Iowan Old Style","Palatino Linotype",Georgia,serif;
   --display:var(--font);--mono:ui-monospace,SFMono-Regular,Menlo,monospace;
-  --ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.2,.8,.2,1);--flow-t:.42s;
+  --ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.2,.8,.2,1);
+  /* the flow hover's timing, shared by every control (2.2.1: slower, so you can see it): the fill grows over --flow-in
+     and leaves over --flow-out; labels flip at about 30% of the fill so they stay readable all the way */
+  --flow-in:.7s;--flow-out:.45s;--flow-flip:.25s;--flow-flip-at:.21s;--flow-t:var(--flow-out);
   /* old Nova names, now flat: one accent, no colour gradients */
   --bg-solid:var(--bg);--accent2:var(--accent);--accent3:var(--accent);
   --c-cyan:var(--accent);--c-violet:var(--accent);--c-amber:var(--accent);--c-pink:var(--accent);--c-deep:var(--accent);
@@ -103,11 +106,16 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 /* ---- the flow hover (Lumen 4.5, Drop 1.6): a circle of the fill grows from where the pointer came in and goes back
    out where it left (spring.js sets --fx/--fy). It sits under the label in the control's own stacking context, and the
    label, icons, key caps and strokes flip to the contrast colour (--flow-fg) while it is filled. Transform only. ---- */
-html :is(.btn,.res,.seg button,.nav a,.rec,.x,.lnk,.chip-b,.go,.flow){position:relative;overflow:hidden;isolation:isolate;
-  --flow:var(--solid);--flow-fg:var(--on-solid)}
+html :is(.btn,.res,.seg button,.nav a,.rec,.x,.lnk,.chip-b,.go,.flow){--flow:var(--solid);--flow-fg:var(--on-solid)}
+html body :is(.btn,.res,.seg button,.nav a,.rec,.x,.lnk,.chip-b,.go,.flow){overflow:hidden;isolation:isolate;contain:paint}
+html body :is(.btn,.res,.seg button,.nav a,.rec,.x,.lnk,.chip-b,.go,.flow){position:relative}
 html :is(.btn,.res,.seg button,.nav a,.rec,.x,.lnk,.chip-b,.go,.flow)::before{content:"";position:absolute;z-index:-1;left:var(--fx,50%);top:var(--fy,100%);width:230%;aspect-ratio:1;min-width:110px;border-radius:50%;
-  background:var(--flow);pointer-events:none;transform:translate(-50%,-50%) scale(0);transition:transform var(--flow-t) var(--ease)}
-html :is(.btn,.res,.seg button,.nav a,.rec,.x,.lnk,.chip-b,.go,.flow):hover::before{transform:translate(-50%,-50%) scale(1)}
+  background:var(--flow);pointer-events:none;transform:translate(-50%,-50%) scale(0);transition:transform var(--flow-out) var(--ease)}
+html :is(.btn,.res,.seg button,.nav a,.rec,.x,.lnk,.chip-b,.go,.flow):hover::before{transform:translate(-50%,-50%) scale(1);transition-duration:var(--flow-in)}
+html :is(.btn,.res,.seg button,.nav a,.rec,.x,.lnk,.chip-b,.go,.flow),
+html :is(.btn,.res,.seg button,.nav a,.rec,.x,.lnk,.chip-b,.go,.flow) :is(kbd,.ri,small,span,b,u,em,svg,i){transition:color var(--flow-flip) var(--ease),box-shadow var(--flow-flip) var(--ease)}
+html :is(.btn,.res,.seg button,.nav a,.rec,.x,.lnk,.chip-b,.go,.flow):hover,
+html :is(.btn,.res,.seg button,.nav a,.rec,.x,.lnk,.chip-b,.go,.flow):hover :is(kbd,.ri,small,span,b,u,em,svg,i){transition-delay:var(--flow-flip-at)}
 html :is(.btn,.res,.seg button,.nav a,.rec,.x,.lnk,.chip-b,.go,.flow):hover{color:var(--flow-fg);--fg:var(--flow-fg);--fg2:var(--flow-fg);--fg3:var(--flow-fg);--line:color-mix(in srgb,var(--flow-fg) 40%,transparent);--line2:color-mix(in srgb,var(--flow-fg) 55%,transparent)}
 html :is(.btn,.res,.seg button,.nav a,.rec,.x,.lnk,.chip-b,.go,.flow):hover :is(kbd,.ri,small,span,b,u,em,svg){color:var(--flow-fg)!important}
 html :is(.btn,.res,.seg button,.nav a,.rec,.x,.lnk,.chip-b,.go,.flow):hover{color:var(--flow-fg)!important}

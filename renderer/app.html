@@ -13,7 +13,7 @@
  --on-ink:#f2eee5;--on-ink2:rgba(242,238,229,.66);--on-ink3:rgba(242,238,229,.42);--ink-line:rgba(242,238,229,.12);--ink-line2:rgba(242,238,229,.22);
  --fgp:#15130f;--fgp2:#5d574c;--paper-line:rgba(21,19,15,.1);--paper-line2:rgba(21,19,15,.2);
  --font:"Geist",-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;--serif:"Instrument Serif","Iowan Old Style",Georgia,serif;
- --head:var(--font);--ease:cubic-bezier(.2,.8,.2,1)}
+ --head:var(--font);--ease:cubic-bezier(.2,.8,.2,1);--flow-in:.7s;--flow-out:.45s;--flow-flip:.25s;--flow-flip-at:.21s}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--on-ink);font-family:var(--font);-webkit-font-smoothing:antialiased;user-select:none}
 html:has(body.ov),body.ov{background:transparent!important}
@@ -49,11 +49,17 @@ body.lt .seg button.on{color:var(--fgp);background:var(--paper2);box-shadow:inse
 .ghost{background:transparent!important;box-shadow:inset 0 0 0 1px var(--ink-line2)!important;color:var(--on-ink)!important}
 body.lt .ghost{color:var(--fgp)!important;box-shadow:inset 0 0 0 1px var(--paper-line2)!important}
 /* the flow hover on the demo controls: transform-only circle, labels flip to the contrast colour */
-.seg button,.go,.btns button,#skip,.dl-btn{position:relative;overflow:hidden;isolation:isolate;--flow:var(--on-ink);--flow-fg:var(--ink)}
+/* 2.2.1: the clip must win over the later `all:unset` on .btns button, #skip and .dl-btn (in 2.2.0 it did not, so the
+   fill of Done grew across the whole window). Higher specificity plus contain:paint keeps every fill inside its control. */
+.seg button,.go,.btns button,#skip,.dl-btn{--flow:var(--on-ink);--flow-fg:var(--ink)}
+html body :is(.seg button,.go,.btns button,#skip,.dl-btn){overflow:hidden;isolation:isolate;contain:paint}
+html body :is(.seg button,.go,.btns button){position:relative}
 body.lt .seg button,body.lt .go.ghost{--flow:var(--fgp);--flow-fg:var(--paper)}
 .go:not(.ghost),.btns button.pr,.dl-btn{--flow:var(--on-ink);--flow-fg:var(--ink)}
-.seg button::before,.go::before,.btns button::before,#skip::before,.dl-btn::before{content:"";position:absolute;z-index:-1;left:var(--fx,50%);top:var(--fy,100%);width:230%;aspect-ratio:1;min-width:110px;border-radius:50%;background:var(--flow);pointer-events:none;transform:translate(-50%,-50%) scale(0);transition:transform .42s var(--ease)}
-.seg button:hover::before,.go:hover::before,.btns button:hover::before,#skip:hover::before,.dl-btn:hover::before{transform:translate(-50%,-50%) scale(1)}
+.seg button::before,.go::before,.btns button::before,#skip::before,.dl-btn::before{content:"";position:absolute;z-index:-1;left:var(--fx,50%);top:var(--fy,100%);width:230%;aspect-ratio:1;min-width:110px;border-radius:50%;background:var(--flow);pointer-events:none;transform:translate(-50%,-50%) scale(0);transition:transform var(--flow-out) var(--ease)}
+.seg button,.go,.btns button,#skip,.dl-btn{transition:color var(--flow-flip) var(--ease)}
+.seg button:hover,.go:hover,.btns button:hover,#skip:hover,.dl-btn:hover{transition-delay:var(--flow-flip-at)}
+.seg button:hover::before,.go:hover::before,.btns button:hover::before,#skip:hover::before,.dl-btn:hover::before{transform:translate(-50%,-50%) scale(1);transition-duration:var(--flow-in)}
 .seg button:hover,.go:hover,.btns button:hover,#skip:hover,.dl-btn:hover{color:var(--flow-fg)!important}
 #toast{position:fixed;top:44px;left:50%;transform:translate(-50%,-20px);opacity:0;padding:10px 16px;border-radius:8px;background:var(--ink2);box-shadow:inset 0 0 0 1px var(--ink-line2),0 24px 60px -24px rgba(0,0,0,.85);color:var(--on-ink);font-size:14px;z-index:20;transition:transform .45s var(--ease),opacity .3s}
 #toast.on{transform:translate(-50%,0);opacity:1}
@@ -483,7 +489,7 @@ if(!OV){
 }
 window.KOI=S;window.KOI_SND=()=>Object.keys(BUF).length;
 // the flow hover on the demo controls: remember where the pointer came in (and where it left)
-{const FL='.seg button,.go,.btns button,#skip,.dl-btn';const fa=e=>{const t=e.target&&e.target.closest?e.target.closest(FL):null;if(!t||(e.relatedTarget&&t.contains(e.relatedTarget)))return;const r=t.getBoundingClientRect();t.style.setProperty('--fx',Math.round(e.clientX-r.left)+'px');t.style.setProperty('--fy',Math.round(e.clientY-r.top)+'px')};
+{const FL='.seg button,.go,.btns button,#skip,.dl-btn';window.KoiFlow=FL;const fa=e=>{const t=e.target&&e.target.closest?e.target.closest(FL):null;if(!t||(e.relatedTarget&&t.contains(e.relatedTarget)))return;const r=t.getBoundingClientRect();t.style.setProperty('--fx',Math.round(e.clientX-r.left)+'px');t.style.setProperty('--fy',Math.round(e.clientY-r.top)+'px')};
  if(!OV){document.addEventListener('pointerover',fa,{passive:true});document.addEventListener('pointerout',fa,{passive:true})}}
 
 // ================= the overlay: apps arrive while hidden, the fan opens from memory =================
@@ -537,15 +543,15 @@ const later=(ms,f)=>setTimeout(()=>{if(!cancel)f()},ms);
 const POOLS='<div class="pools"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i></div>';
 function gate(){S.film=true;F.style.display='block';bk.style.transition='none';bk.style.opacity=1;scene.innerHTML=POOLS+'<div class="brand"><div class="mk">'+logo(150)+'</div><p style="animation:none;opacity:1;font-size:18px;margin-top:4px">The Koi '+esc(KMM)+' film</p><div class="btns" style="animation:none;opacity:1"><button class="pr" id="g1">Play with sound</button><button id="g0">Play without sound</button></div></div>';$('#g1').onclick=()=>playFilm(true);$('#g0').onclick=()=>playFilm(false)}
 
-const KV=(()=>{const q=new URLSearchParams(location.search).get('v');if(q)return q;const v='__KOI_VERSION__';return v.indexOf('__')===0?'2.2.0':v})();
+const KV=(()=>{const q=new URLSearchParams(location.search).get('v');if(q)return q;const v='__KOI_VERSION__';return v.indexOf('__')===0?'2.2.1':v})();
 const KMM=String(KV).split('.').slice(0,2).join('.');if($('#heye'))$('#heye').textContent='Koi '+KMM;
 const FROM=(new URLSearchParams(location.search).get('from')||'').replace(/[^0-9a-z.\-]/gi,'').slice(0,20);
 // What's new: only this version's changes
 const WHATS_NEW=[
- ['01','A calmer, sharper Koi','Warm paper by day, deep ink at night, serif titles and one emerald accent: the fan, the panel, Hotkeys, the switcher and the update card.','#1f6b52'],
- ['02','Buttons that answer you','Every button, row and tab fills from the side your pointer comes in, and its label flips colour so it always stays readable.','#1f6b52'],
- ['03','Shortcuts and a backup','Press ? in the menu-bar panel to see every shortcut. Export your settings and app hotkeys to a file, and import them on any Mac.','#1f6b52'],
- ['04','Small things, done right','Undo when you remove an app hotkey, a searchable app picker, Hotkeys remembers its size and place, and updates show each step.','#1f6b52']];
+ ['01','Buttons stay in their lane','The hover fill now stays inside every button. In 2.2.0 the fill of Done at the end of What is new could spread across the whole window.','#1f6b52'],
+ ['02','A hover you can see','The fill now grows over 0.7 seconds and leaves a little quicker, and labels flip colour partway through so they stay readable all the way.','#1f6b52'],
+ ['03','Soft interface sounds','A soft tick when you point at a button and a warm click when you press it. Menu-bar panel, Interface sounds turns them off.','#1f6b52'],
+ ['04','Checked at every size','The film and the tour are now tested at real Mac window sizes, with motion on and with reduced motion, so this cannot come back.','#1f6b52']];
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 const STEPS=16;
 function say(n,t,d){cap.classList.remove('in');void cap.offsetWidth;cap.style.opacity='';cap.querySelector('.n').textContent='STEP '+n+' OF '+STEPS;cap.querySelector('.cw').textContent=n;cap.querySelector('b').textContent=t;cap.querySelector('p').textContent=d;cap.classList.add('in');pg.style.transform=`scaleX(${parseInt(n,10)/STEPS})`;bell(784,.03,1.4);whoosh(.025)}
@@ -637,7 +643,7 @@ async function tutorial(){
  scene.innerHTML='';open();await sleep(900);
  say('13','Dark and light','Deep ink at night, warm paper by day, just like Lumen and Drop.');
  {const b=$('#th button[data-v=l]'),[x,y]=cen(b);await glide(x,y,1100);click();b.click();await sleep(2600);const d=$('#th button[data-v=d]'),[x2,y2]=cen(d);await glide(x2,y2,700);click();d.click();await sleep(900)}
- say('14','Sound, off by default','Soft glass clicks whenever you want them. One tap to switch on.');
+ say('14','Sounds, your call','Buttons tick softly when you point and click; Interface sounds in the panel turns that off. The fan\u2019s glass sounds stay off until you switch them on.');
  {const b=$('#snd'),[x,y]=cen(b);await glide(x,y,1000);b.classList.add('pulse');await sleep(2600);b.classList.remove('pulse')}
  say('15','Make it yours','Four sizes, three speeds. The fan re-blooms instantly.');
  {const b=$('#ss button[data-v="1.2"]'),[x,y]=cen(b);await glide(x,y,900);S.mx=S.my=0;S.hp=false;click();b.click();await sleep(2600);
@@ -673,4 +679,4 @@ $('#tour').onclick=e=>{e.stopPropagation();playFilm(FSND)};
 window.KOIFILM={play:playFilm,end:endFilm,st:()=>({short:SHORT,f:FSND,ac:AC&&AC.state,snd:S.snd,mg:!!MG,prev:S.sndPrev})};
 if(!OV){filt();targets();if(API||window.__FS)playFilm(!!API,MODE==='new');else gate()}
 })();
-</script><script>if(!window.koiAPI){const a=document.createElement('a');a.className='dl-btn';a.href='https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest/download/Koi-mac-arm64.dmg';a.target='_blank';a.textContent='Download Koi for Mac';document.body.appendChild(a)}</script></body></html>
+</script><script src="uisound.js"></script><script>if(!window.koiAPI){const a=document.createElement('a');a.className='dl-btn';a.href='https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest/download/Koi-mac-arm64.dmg';a.target='_blank';a.textContent='Download Koi for Mac';document.body.appendChild(a)}</script></body></html>

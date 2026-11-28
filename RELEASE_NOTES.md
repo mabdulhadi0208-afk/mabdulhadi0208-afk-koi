@@ -1,3 +1,12 @@
+## Koi 2.2.1: the hover stays in its button
+
+- **Buttons stay in their lane.** The hover fill now stays inside every button. In 2.2.0 the fill of Done at the end of What is new could spread across the whole window and hide it.
+- **A hover you can see.** The fill now grows over 0.7 seconds and leaves a little quicker, and labels flip colour partway through so they stay readable all the way. Reduced motion still turns it off.
+- **Soft sounds when you point at and click buttons.** A quiet tick on hover and a warm click on press. Menu-bar panel, Interface sounds turns them off.
+- **Checked at every size.** The film and the tour are now tested at real Mac window sizes, with motion on and with reduced motion.
+
+**Download:** [Apple Silicon](https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest/download/Koi-mac-arm64.dmg) · [Intel](https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest/download/Koi-mac-x64.dmg). Already on Koi? It updates itself.
+
 ## Koi 2.2: a calmer, sharper Koi
 
 - **A whole new look.** Warm paper by day and deep ink at night, big serif titles and one quiet emerald accent, everywhere: the fan, the menu-bar panel, Hotkeys, the window switcher, About and the update card. No more rainbow.
