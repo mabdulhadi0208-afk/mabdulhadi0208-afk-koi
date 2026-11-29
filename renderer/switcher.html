@@ -27,6 +27,11 @@ body{display:grid;place-items:center}
 .shot .th.in{opacity:1}
 .shot.has .big{opacity:0}
 .sub{height:22px;padding:4px 4px 0;font:650 11.5px/1.3 var(--font);color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 2.3: the preview slides with the selection glide, and on release the chosen window zooms toward you while the rest
+   fade. Transform and opacity only, set once per change (no loop of its own). */
+.shot .th,.shot .big{transform-origin:50% 50%}
+.grid.out .tile:not(.pick){opacity:0;transition:opacity .12s ease-out}
+.grid.out .halo{opacity:0!important;transition:opacity .1s}
 .tile.min .shot .th{filter:saturate(.55) brightness(.9)}
 /* the one selection rim: a gradient ring of light with a coloured glow, gliding on a spring */
 .halo{position:absolute;left:0;top:0;border-radius:12px;pointer-events:none;z-index:3;will-change:transform,opacity;opacity:0}
@@ -98,9 +103,15 @@ function scrollFor(i,jump){
  if(jump)sy.jump(t);else if(t!==sy.t)sy.set(t);
 }
 function paintTitle(){const w=W[sel];ttl.innerHTML=w?`${esc(w.title||w.app)}<em>${esc(w.title?w.app:'')}</em>`:''}
+const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+// 2.3: the new card's preview starts a few px behind the glide and catches up with it, like a camera following the rim
+function slidePreview(prev,i){
+ if(RM()||prev<0||prev===i||!tiles[i])return;const [x0,y0]=pos(prev),[x1,y1]=pos(i),dx=Math.sign(x1-x0)*12,dy=Math.sign(y1-y0)*8;
+ tiles[i].querySelectorAll('.shot .th.in,.shot .big').forEach(el=>el.animate([{transform:`translate(${-dx}px,${-dy}px) scale(1.06)`},{transform:'none'}],{duration:420,easing:'cubic-bezier(.3,1.25,.5,1)'}));
+}
 function setSel(i,jump){
  if(!W.length)return;i=Math.max(0,Math.min(W.length-1,i));
- const prev=sel;sel=i;
+ const prev=sel;sel=i;if(!jump)slidePreview(prev,i);
  if(tileSp[prev]&&prev!==i)tileSp[prev].set(1);           // the previous card eases back
  if(tileSp[i]){if(jump)tileSp[i].jump(1.045);else{tileSp[i].set(1.045);tileSp[i].kick(.5)}}  // the new one swells, springily
  const [x,y]=haloAt(i);
@@ -110,11 +121,15 @@ function setSel(i,jump){
 function show(d){
  if(d.theme)document.documentElement.classList.toggle('dark',d.theme!=='light');
  document.body.classList.toggle('noscreen',d.screen===false);
- build(d.wins||[]);open=true;moved=false;p0=null;
+ grid.classList.remove('out');build(d.wins||[]);open=true;moved=false;p0=null;
  sel=-1;setSel(d.sel||0,true);halo.style.opacity=1;
  po.jump(0);ps.jump(.94);po.set(1);ps.set(1);
 }
-function hide(){open=false;po.set(0);ps.set(.97);tileSp.forEach(s=>s.jump(s.t))}
+function hide(d){open=false;
+ if(d&&d.picked&&tiles[sel]&&!RM()){
+  // release: the chosen window zooms toward you and the rest of the sheet falls away
+  tiles[sel].classList.add('pick');grid.classList.add('out');tileSp[sel].set(1.16).kick(1.2);po.set(0);ps.set(1.015);return}
+ po.set(0);ps.set(.97);tileSp.forEach(s=>s.jump(s.t))}
 function update(d){const keep=W[sel]&&W[sel].wid;build(d.wins||[]);let i=d.sel;if(keep!==undefined){const j=W.findIndex(w=>w.wid===keep);if(j>=0)i=j}sel=-1;setSel(i||0,true)}
 function thumb(wid,url){const i=W.findIndex(w=>w.wid===wid);if(i<0)return;W[i].thumb=url;const th=tiles[i]&&tiles[i].querySelector('.th');if(th&&th.getAttribute('src')!==url)th.src=url}
 // mouse: hover selects (only once the pointer really moved, so the tile under a still cursor is not picked), click picks

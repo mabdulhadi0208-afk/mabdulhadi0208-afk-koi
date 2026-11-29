@@ -41,7 +41,7 @@ if (CASE) {
     }
     await sleep(900);
     try { r.saved = JSON.parse(fs.readFileSync(SF, 'utf8')); } catch (e) { r.saved = null; }
-    r.version = app.getVersion(); r.errs = errs;
+    r.version = require('../package.json').version; r.errs = errs;
     fs.writeFileSync(process.env.KOI_WN_OUT, JSON.stringify(r));
     app.exit(0);
   });
@@ -57,7 +57,7 @@ if (CASE) {
     try { return JSON.parse(fs.readFileSync(o, 'utf8')); } catch (e) { out('INFO ' + name + ' gave no result: ' + (p.stderr || '').slice(-600)); return { opened: '', errs: [] }; }
   };
   const mk = () => fs.mkdtempSync(path.join(os.tmpdir(), 'koi-wn-'));
-  const V = app.getVersion();
+  const V = require('../package.json').version;   // 2.3: Koi's own version, not Electron's
   const noErr = (r, n) => ok(!(r.errs || []).length, n + ': no console errors' + ((r.errs || []).length ? ': ' + r.errs.slice(0, 3).join(' | ') : ''));
 
   // 1. a fresh install: the whole film, as before; the version is written down so it does not also get the short cut

@@ -1,4 +1,4 @@
-// Koi 2.2.1: interface sounds, the family spec (the same in Lumen, Drop, Surge, Grab and the site). A soft tick when the
+// Koi 2.2.1: interface sounds, the family spec (the same in Lumen, Drop, Grab and the site). A soft tick when the
 // pointer enters a control with the flow hover, a warm tock when you press a button, chip, tab, menu item or toggle, and
 // a two-note "done" when a switch turns on (rising) or off (falling). Synthesised with Web Audio, no files.
 // Idle rule: no AudioContext exists before the first pointer or key gesture, nodes are built per sound and dropped,

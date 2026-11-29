@@ -1,5 +1,5 @@
 // Koi auto-update — GitHub Releases → zip → staged .app → swap → relaunch.
-// (Same engine as Surge.)  State: idle → checking → available → downloading → unpacking → ready → installing   (error → retry)
+// State: idle → checking → available → downloading → unpacking → ready → installing   (error → retry)
 const { execFile, execFileSync, spawn } = require('child_process');
 const { BrowserWindow, screen, powerMonitor, Notification } = require('electron');
 const fs = require('fs');
@@ -8,6 +8,8 @@ const path = require('path');
 const REPO = 'mabdulhadi0208-afk/mabdulhadi0208-afk-koi';
 const ARCH = process.arch === 'arm64' ? 'arm64' : 'x64';
 const ZIP = `Koi-mac-${ARCH}.zip`, DMG = `Koi-mac-${ARCH}.dmg`;
+// 2.3: the running version comes from Koi's package.json (main passes it in); app.getVersion() is Electron's when unpackaged
+const curV = () => (C && typeof C.version === 'function' ? C.version() : C.app.getVersion());
 let C = null, timer = null, cancelled = false, popup = null, snoozedUntil = 0, skipVersion = null, polling = false, misses = 0, lastTag = null, lastCheck = 0, dlProc = null;
 const state = { status: 'idle', latest: null, url: null, size: 0, progress: 0, bytes: 0, speed: 0, eta: 0, error: null, staged: null, isZip: true };
 
@@ -30,7 +32,7 @@ const updDir = () => path.join(C.app.getPath('userData'), 'update');
 const log = (...a) => { try { fs.mkdirSync(C.app.getPath('logs'), { recursive: true }); fs.appendFileSync(path.join(C.app.getPath('logs'), 'koi.log'), `[${new Date().toISOString()}] updater: ${a.join(' ')}\n`); } catch {} };
 // removing a staged ~200 MB app happens off the main thread, so the menu bar never stalls
 function clearStaged() { const d = updDir(), gone = d + '.old-' + Date.now(); try { fs.renameSync(d, gone); fs.promises.rm(gone, { recursive: true, force: true }).catch(() => {}); } catch {} state.staged = null; }
-const snapshot = () => ({ ...state, current: C.app.getVersion(), lastCheck, theme: (C.settings && C.settings().theme) || 'dark' });
+const snapshot = () => ({ ...state, current: curV(), lastCheck, theme: (C.settings && C.settings().theme) || 'dark' });
 function push() { const s = snapshot(); C.onState && C.onState(s); if (popup && !popup.isDestroyed()) { try { popup.webContents.send('upd:state', s); } catch {} } }
 function set(patch) { Object.assign(state, patch); push(); }
 
@@ -54,7 +56,7 @@ async function check(manual) {
   set({ status: 'checking', error: null }); lastCheck = Date.now();
   try {
     const latest = await latestTag(); if (!latest) throw new Error('GitHub did not answer');
-    const cur = C.app.getVersion();
+    const cur = curV();
     if (!newer(latest, cur)) { if (state.staged) clearStaged(); set({ status: 'uptodate', latest }); C.setBadge(false); return snapshot(); }
     if (!manual && skipVersion === latest) { set({ status: 'uptodate', latest }); return snapshot(); }
     if (state.staged) { const sv = stagedVersion(state.staged); if (!sv || !same(sv, latest)) { log('discard stale staged', sv); clearStaged(); } }
@@ -127,10 +129,10 @@ echo "=== done"
 async function install() {
   if (!state.staged) { if (state.status !== 'downloading' && state.status !== 'unpacking') await download(); if (!state.staged) return snapshot(); }
   const sv = stagedVersion(state.staged);
-  if (!sv || !newer(sv, C.app.getVersion())) { clearStaged(); set({ status: 'error', error: 'staged copy was not newer — fetching again' }); return check(true); }
+  if (!sv || !newer(sv, curV())) { clearStaged(); set({ status: 'error', error: 'staged copy was not newer — fetching again' }); return check(true); }
   const target = bundlePath(); if (!target) { set({ status: 'error', error: 'Not running from an .app bundle' }); return snapshot(); }
   const script = path.join(updDir(), 'swap.sh');
-  fs.writeFileSync(script, swapScript({ logf: path.join(C.app.getPath('logs'), 'update.log'), cur: C.app.getVersion(), next: sv, staged: state.staged, target, pid: process.pid, marker: path.join(C.app.getPath('userData'), 'just-updated') }));
+  fs.writeFileSync(script, swapScript({ logf: path.join(C.app.getPath('logs'), 'update.log'), cur: curV(), next: sv, staged: state.staged, target, pid: process.pid, marker: path.join(C.app.getPath('userData'), 'just-updated') }));
   fs.chmodSync(script, 0o755);
   set({ status: 'installing' }); log('installing', sv);
   if (C.settings().updateCard) showCard();
@@ -148,7 +150,7 @@ async function poll() {
   if (!tag) { misses++; if (misses === 3) { clearInterval(timer); timer = setInterval(poll, 30 * 60000); log('offline: backing off to 30 min'); } return; }
   if (misses >= 3) { clearInterval(timer); timer = setInterval(poll, POLL); } misses = 0;
   if (tag === lastTag) return; lastTag = tag;
-  if (newer(tag, C.app.getVersion())) check(false); else if (state.status === 'idle') set({ status: 'uptodate', latest: tag });
+  if (newer(tag, curV())) check(false); else if (state.status === 'idle') set({ status: 'uptodate', latest: tag });
 }
 
 const actions = {
@@ -161,9 +163,9 @@ const actions = {
 };
 function start(ctx) {
   C = ctx; skipVersion = ctx.settings().skipped || null;
-  try { const f = path.join(ctx.app.getPath('userData'), 'just-updated'); if (fs.existsSync(f)) { fs.rmSync(f); log('updated to', ctx.app.getVersion()); setTimeout(() => { try { new Notification({ title: `You are on Koi ${ctx.app.getVersion()}`, body: 'The update went through. Your hotkeys, settings and permissions came along.' }).show(); } catch {} }, 1500); } } catch {}
+  try { const f = path.join(ctx.app.getPath('userData'), 'just-updated'); if (fs.existsSync(f)) { fs.rmSync(f); log('updated to', curV()); setTimeout(() => { try { new Notification({ title: `You are on Koi ${curV()}`, body: 'The update went through. Your hotkeys, settings and permissions came along.' }).show(); } catch {} }, 1500); } } catch {}
   const staged = path.join(updDir(), 'Koi.app');
-  if (fs.existsSync(staged)) { const sv = stagedVersion(staged); if (sv && newer(sv, ctx.app.getVersion())) { state.staged = staged; state.status = 'ready'; state.latest = 'v' + sv; ctx.setBadge(true); } else clearStaged(); }
+  if (fs.existsSync(staged)) { const sv = stagedVersion(staged); if (sv && newer(sv, curV())) { state.staged = staged; state.status = 'ready'; state.latest = 'v' + sv; ctx.setBadge(true); } else clearStaged(); }
   setTimeout(() => check(false), 5000);
   timer = setInterval(poll, POLL);
   try { powerMonitor.on('resume', () => setTimeout(() => check(false), 8000)); } catch {}

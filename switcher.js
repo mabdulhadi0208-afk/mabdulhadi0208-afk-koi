@@ -244,14 +244,14 @@ class Switcher {
     else if (k === 'q') this.quitSel();
   }
   commit() {
-    const w = this.list[this.sel]; this.closeUI();
+    const w = this.list[this.sel]; this.closeUI(true);
     if (!w) return null;
     this.mru.set(w.wid, this.now());
     this.send({ cmd: 'focus', wid: w.wid, pid: w.pid });
     return w;
   }
   cancel() { if (!this.open) return; this.closeUI(); this.send({ cmd: 'active', on: false }); }
-  closeUI() { this.open = false; clearTimeout(this.showT); this.showT = null; if (this.shown) { this.shown = false; this.o.ui.hide(); } }
+  closeUI(picked) { this.open = false; clearTimeout(this.showT); this.showT = null; if (this.shown) { this.shown = false; this.o.ui.hide(!!picked); } }   // picked: the chosen window zooms toward you (2.3)
   drop(pred) {
     const keepSel = this.list[this.sel];
     this.list = this.list.filter(w => !pred(w));

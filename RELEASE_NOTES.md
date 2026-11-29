@@ -1,3 +1,13 @@
+## Koi 2.3: the immersive round
+
+- **A fan with depth.** Icons arc out on springs, one after another, each on a soft shadow. The one you point at lifts and its letter rises, and launching swells the icon into the app.
+- **Windows that follow you.** In the window switcher, previews slide along with the selection, and the window you pick zooms toward you as you let go. Apple's Cmd+Tab still comes back whenever Koi's helper is not healthy.
+- **Smooth from end to end.** Hotkeys sections cross-fade and their titles rise word by word. The menu-bar panel and the update card cross-fade between states, and a finished update draws its check.
+- **A film opening.** The tour and What is new open with a credit, a slow camera push on every scene and headlines that rise word by word.
+- **Fixes.** Koi shows its own version everywhere (never Electron's), sizes read S, M, L, XL, Motion reads the same in the tour and the panel, Permissions only highlights its button when something needs doing, the panel rows line up, the restart button says Not now, the Undo message has no full stop, and About says Koi uses no power while closed.
+
+**Download:** [Apple Silicon](https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest/download/Koi-mac-arm64.dmg) · [Intel](https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest/download/Koi-mac-x64.dmg). Already on Koi? It updates itself.
+
 ## Koi 2.2.1: the hover stays in its button
 
 - **Buttons stay in their lane.** The hover fill now stays inside every button. In 2.2.0 the fill of Done at the end of What is new could spread across the whole window and hide it.

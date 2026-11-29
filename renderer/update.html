@@ -30,6 +30,15 @@ html,body{height:100%;background:transparent;overflow:hidden}
 .ic .badge svg{width:12px;height:12px;stroke:#fff;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .uptodate .ic .badge,.ready .ic .badge{display:grid;animation:chk .6s .15s cubic-bezier(.3,1.5,.5,1) both}
 @keyframes chk{from{transform:scale(0)}}
+/* 2.3: success draws itself. The badge's check strokes in after the badge pops, the step checks follow one by one, and
+   each change of state cross-fades the words instead of snapping them. Transform, opacity and one stroke offset. */
+.ic .badge svg path{stroke-dasharray:22;stroke-dashoffset:0}
+.uptodate .ic .badge svg path,.ready .ic .badge svg path{animation:draw .45s .5s var(--ease) both}
+@keyframes draw{from{stroke-dashoffset:22}}
+.steps span.done i svg path{stroke-dasharray:22;animation:draw .4s var(--ease) both}
+.steps span[data-s="ck"].done i svg path{animation-delay:.12s}.steps span[data-s="rs"].done i svg path{animation-delay:.24s}
+.xf{animation:xf .42s var(--ease) both}
+@keyframes xf{from{opacity:0;transform:translateY(5px)}}
 .t{flex:1;min-width:0}
 .kick{display:inline-flex;align-items:center;gap:8px;font:500 10px/1 var(--font);letter-spacing:.18em;text-transform:uppercase;color:var(--accent-ink);margin-bottom:6px}
 .kick:before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}
@@ -104,6 +113,7 @@ function enter(){hidden=false;cy.jump(-30);cs.jump(.93);co.jump(0);cy.set(0);cs.
 function leave(){hidden=true;cy.set(-18);cs.set(.96);co.set(0)}
 document.querySelectorAll('.btn,.lnk,.x').forEach(b=>jelly(b));
 const fmt=b=>(b/1048576).toFixed(1)+' MB',secs=s=>s>=60?Math.round(s/60)+' min':Math.max(1,s)+' s';let U={};
+let lastS='';const xf=el=>{el.classList.remove('xf');void el.offsetWidth;el.classList.add('xf')};
 function paint(u){
  if(!u)return;U=u;if(u.theme)document.documentElement.classList.toggle('dark',u.theme!=='light');if(hidden)enter();
  const s=u.status,v=String(u.latest||'').replace(/^v/,'');
@@ -119,6 +129,7 @@ function paint(u){
   error:['Update paused','The update hit a snag',u.error?String(u.error).slice(0,90)+'. Koi keeps working as it is.':'Try again in a moment. Koi keeps working as it is.'],
   uptodate:['All good',`Koi ${u.current||''} is up to date`,'You have the newest Koi.']}[s]||['Koi update','Update Koi',''];
  $('#eye').textContent=T[0];$('#title').textContent=T[1];$('#sub').textContent=T[2];
+ if(lastS&&s!==lastS){xf($('#title'));xf($('#sub'));if(s==='ready'&&window.KoiSound)KoiSound.done(true)}lastS=s;
  fw.set(s==='ready'||s==='unpacking'||s==='installing'||s==='uptodate'?100:s==='downloading'?(u.progress||0):0);
  $('#m1').textContent=s==='downloading'&&u.size?`${fmt(u.bytes||0)} of ${fmt(u.size)}`:'';
  // where the update is: Download, Check, Restart (done, now, or still to come)

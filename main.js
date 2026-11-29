@@ -6,6 +6,8 @@ const {app,BrowserWindow,Tray,globalShortcut,screen,ipcMain,nativeImage,Notifica
 const path=require('path'),fs=require('fs'),fsp=fs.promises,os=require('os'),crypto=require('crypto'),{pathToFileURL}=require('url'),{execFile}=require('child_process');
 const updater=require('./updater');
 const {Switcher}=require('./switcher');
+// 2.3: Koi's own version comes from package.json. app.getVersion() is Electron's (33.x) whenever Koi runs unpackaged.
+const VERSION=(()=>{try{return String(require('./package.json').version)}catch(e){return app.getVersion()}})();
 
 let tray=null,overlay=null,tour=null,settingsWin=null,aboutWin=null,popWin=null,popShown=false,lastPopHide=0,trayFrames=[],trayTimer=null,shown=false,lastToggle=0,hideT=null;
 const DEF={theme:'dark',size:1,speed:1.3,sound:false,shortcut:'Alt+Space',hotkeys:[],tourSeen:false,newSeen:'',usage:{},autoDownload:true,updateCard:true,skipped:null,
@@ -170,7 +172,7 @@ function openTour(mode='tour',from=''){
   tour=new BrowserWindow({width:1280,height:800,minWidth:900,minHeight:600,titleBarStyle:'hiddenInset',backgroundColor:'#0d0c0a',show:false,
     webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,autoplayPolicy:'no-user-gesture-required'}});
   tour.once('ready-to-show',()=>tour.show());
-  tour.loadFile(path.join(__dirname,'renderer','app.html'),{query:{mode:mode==='new'?'new':'tour',v:app.getVersion(),from:String(from||'')}});
+  tour.loadFile(path.join(__dirname,'renderer','app.html'),{query:{mode:mode==='new'?'new':'tour',v:VERSION,from:String(from||'')}});
   tour.on('closed',()=>{tour=null});
 }
 
@@ -342,7 +344,7 @@ function openSettings(pane){
   const sb=savedBounds();
   settingsWin=new BrowserWindow({...winOpts(940,700,BG()),minWidth:780,minHeight:560,...(sb||{})});
   settingsWin.once('ready-to-show',()=>settingsWin.show());
-  settingsWin.loadFile(path.join(__dirname,'renderer','settings.html'),{query:{theme:S.theme,v:app.getVersion(),p:pane||''}});
+  settingsWin.loadFile(path.join(__dirname,'renderer','settings.html'),{query:{theme:S.theme,v:VERSION,p:pane||''}});
   let bt=null;const keep=()=>{clearTimeout(bt);bt=setTimeout(()=>{if(settingsWin&&!settingsWin.isDestroyed()&&!settingsWin.isMinimized()){S.hkBounds=settingsWin.getBounds();saveSoon()}},400)};
   settingsWin.on('resize',keep);settingsWin.on('move',keep);
   settingsWin.on('close',()=>{try{if(!settingsWin.isMinimized())S.hkBounds=settingsWin.getBounds();saveSoon()}catch(e){}});
@@ -352,7 +354,7 @@ function openAbout(){
   if(aboutWin&&!aboutWin.isDestroyed()){aboutWin.focus();return}
   aboutWin=new BrowserWindow({...winOpts(560,620,BG()),resizable:false,minimizable:false,maximizable:false});
   aboutWin.once('ready-to-show',()=>aboutWin.show());
-  aboutWin.loadFile(path.join(__dirname,'renderer','about.html'),{query:{v:app.getVersion(),theme:S.theme}});
+  aboutWin.loadFile(path.join(__dirname,'renderer','about.html'),{query:{v:VERSION,theme:S.theme}});
   aboutWin.on('closed',()=>{aboutWin=null});
 }
 // ---------- tray icon (blooming fan frames, one short bloom) + custom springy popover ----------
@@ -365,7 +367,7 @@ function animateTray(open){
   trayTimer=setInterval(()=>{tray.setImage(trayFrames[seq[i++]]);if(i>=seq.length){clearInterval(trayTimer);trayTimer=null}},34);
 }
 function setBadge(on){try{tray&&tray.setTitle(on?' ↑':'')}catch(e){}}
-function popState(){return {theme:S.theme,size:S.size,speed:S.speed,sound:!!S.sound,login:!!app.getLoginItemSettings().openAtLogin,autoDownload:S.autoDownload!==false,uiSounds:S.uiSounds!==false,shortcut:label(),version:app.getVersion(),upd:updater.snapshot(),apps:catalog.length,hk:S.hotkeys.length}}
+function popState(){return {theme:S.theme,size:S.size,speed:S.speed,sound:!!S.sound,login:!!app.getLoginItemSettings().openAtLogin,autoDownload:S.autoDownload!==false,uiSounds:S.uiSounds!==false,shortcut:label(),version:VERSION,upd:updater.snapshot(),apps:catalog.length,hk:S.hotkeys.length}}
 function sendPop(){if(popWin&&!popWin.isDestroyed())popWin.webContents.send('pop:state',popState())}
 const POPW=372;
 function makePopover(){
@@ -425,7 +427,8 @@ ipcMain.handle('upd:action',(_e,a)=>{const f=updater.actions[a];return f?f():nul
 // launching: hide first, then open the app, then save the usage later
 ipcMain.on('koi:launch',(_e,p,name)=>{
   if(typeof p!=='string'||!p.endsWith('.app')||typeof name!=='string')return;
-  hideNow();
+  // 2.3: the app opens at once; the fan stays up 90 ms more so its icon can swell and fade into the launch
+  shown=false;clearTimeout(hideT);hideT=setTimeout(()=>{if(!shown&&overlay&&!overlay.isDestroyed())overlay.hide()},90);napLater();
   setImmediate(()=>execFile('open',['-a',p],()=>{}));
   S.usage[name]=(S.usage[name]||0)+1;runSet.add(name);saveSoon();
 });
@@ -469,7 +472,7 @@ ipcMain.handle('koi:s:restore',(_e,i,h)=>{
 });
 // 2.2: export and import settings as a small JSON file (theme, size, motion, sound, shortcuts, app hotkeys, switcher)
 const XKEYS=['theme','size','speed','sound','uiSounds','shortcut','hotkeys','autoDownload','switcher','switchReplace','switchScope','switchMinimized'];
-function exportData(){const o={};XKEYS.forEach(k=>{o[k]=S[k]});return {koi:'settings',version:app.getVersion(),saved:new Date().toISOString(),settings:o}}
+function exportData(){const o={};XKEYS.forEach(k=>{o[k]=S[k]});return {koi:'settings',version:VERSION,saved:new Date().toISOString(),settings:o}}
 function importData(d){
   const x=d&&d.koi==='settings'&&d.settings;if(!x||typeof x!=='object')return {ok:false,msg:'That file is not a Koi settings file.'};
   if(x.theme==='light'||x.theme==='dark')S.theme=x.theme;
@@ -496,7 +499,7 @@ ipcMain.handle('koi:s:import',async(e,file)=>{
   try{const t=await fsp.readFile(file,'utf8');if(t.length>200000)return {ok:false,msg:'That file is too big to be Koi settings.'};return importData(JSON.parse(t))}catch(err){return {ok:false,msg:'That file is not a Koi settings file.'}}
 });
 ipcMain.on('koi:tourDone',(_e,kind)=>{
-  const wasSeen=S.tourSeen;S.tourSeen=true;S.newSeen=app.getVersion();saveSoon();
+  const wasSeen=S.tourSeen;S.tourSeen=true;S.newSeen=VERSION;saveSoon();
   if(tour&&!tour.isDestroyed())tour.close();
   if(kind==='new'&&wasSeen)return;            // What is new after an update: no "Koi is ready" notice
   try{new Notification({title:'Koi is ready',body:`Press ${label()} anywhere and your apps fan out around the cursor. Koi lives in the menu bar.`}).show()}catch(e){}
@@ -543,8 +546,8 @@ const swUI={
   select(i){if(swWin&&!swWin.isDestroyed())swWin.webContents.send('sw:select',i)},
   update(p){if(swWin&&!swWin.isDestroyed())swWin.webContents.send('sw:update',p)},
   thumb(wid,url){if(swWin&&!swWin.isDestroyed())swWin.webContents.send('sw:thumb',{wid,url})},
-  hide(){
-    if(!swWin||swWin.isDestroyed()||!swShown)return;swShown=false;swWin.webContents.send('sw:hide');
+  hide(picked){
+    if(!swWin||swWin.isDestroyed()||!swShown)return;swShown=false;swWin.webContents.send('sw:hide',{picked:!!picked});
     clearTimeout(swHideT);swHideT=setTimeout(()=>{if(!swShown&&swWin&&!swWin.isDestroyed())swWin.hide()},170);napLater();
     if(sw.perm.screen===false&&!S.swScreenAsked&&sw.opens>0){S.swScreenAsked=true;saveSoon();setTimeout(()=>showSwCard('screen'),500)}
   }
@@ -627,7 +630,7 @@ function swSettings(){return {on:S.switcher!==false,replace:S.switchReplace!==fa
 // on a new version plays the short What is new cut by itself, once: the version is written down before it plays, so
 // closing it early or quitting never brings it back on the same version.
 function whatsNewGate(){
-  const v=app.getVersion(),from=S.newSeen||'';
+  const v=VERSION,from=S.newSeen||'';
   if(!S.tourSeen){if(S.newSeen!==v){S.newSeen=v;saveSoon()}openTour();return 'tour'}
   if(from===v)return '';
   S.newSeen=v;saveSoon();openTour('new',from);return 'new';
@@ -637,7 +640,7 @@ app.whenReady().then(()=>{
   if(app.dock)app.dock.hide();
   loadFrames();tray=new Tray(trayFrames[6]);tray.setToolTip('Koi');
   tray.on('click',()=>togglePopover());tray.on('right-click',()=>togglePopover());
-  updater.start({app,settings:()=>S,setBadge,onState:()=>sendPop(),saveSkip:v=>{S.skipped=v;saveSoon()},beforeQuit:()=>{app.isQuitting=true;quitting=true;saveNow();stopHook();try{sw.stop()}catch(e){}}});
+  updater.start({app,version:()=>VERSION,settings:()=>S,setBadge,onState:()=>sendPop(),saveSkip:v=>{S.skipped=v;saveSoon()},beforeQuit:()=>{app.isQuitting=true;quitting=true;saveNow();stopHook();try{sw.stop()}catch(e){}}});
   reg();makeOverlay();
   if(SW_OK){makeSwitchWin();setTimeout(swStart,700)}
   setTimeout(()=>prewarm().catch(e=>console.error('prewarm',e&&e.message)),1200);

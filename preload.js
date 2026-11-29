@@ -33,7 +33,7 @@ contextBridge.exposeInMainWorld('koiAPI',{
     onSelect:cb=>sub('sw:select',cb),
     onUpdate:cb=>sub('sw:update',cb),
     onThumb:cb=>sub('sw:thumb',cb),
-    onHide:cb=>ipcRenderer.on('sw:hide',()=>cb()),
+    onHide:cb=>ipcRenderer.on('sw:hide',(_e,d)=>cb(d||{})),
     onWarm:cb=>ipcRenderer.on('sw:warm',()=>cb()),
     hover:i=>ipcRenderer.send('sw:hover',i),
     pick:i=>ipcRenderer.send('sw:pick',i),

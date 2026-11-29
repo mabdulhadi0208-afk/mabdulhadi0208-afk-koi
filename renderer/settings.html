@@ -24,6 +24,16 @@ html,body{height:100%;overflow:hidden;background:var(--bg)}
 .main{flex:1;min-width:0;height:100%;overflow-y:auto;padding:30px 30px 34px;background:var(--bg)}
 .main::-webkit-scrollbar{width:8px}.main::-webkit-scrollbar-thumb{background:var(--line2);border-radius:8px}
 .pane{display:none;max-width:860px}.pane.on{display:block}
+/* 2.3: sections cross-fade. The one you leave fades up and away on top of the one coming in, which slides in from the
+   side you are travelling to. The serif title rises word by word, once, the first time you open a section. */
+.main{position:relative}
+.pane.leave{display:block;position:absolute;left:30px;right:30px;top:30px;pointer-events:none;animation:paneout .22s var(--ease) forwards;z-index:4}
+.pane.on.from-d{animation:panein .42s var(--ease) both}.pane.on.from-u{animation:paneinu .42s var(--ease) both}
+@keyframes paneout{to{opacity:0;transform:translateY(-8px) scale(.985)}}
+@keyframes panein{from{opacity:0;transform:translateY(14px)}}
+@keyframes paneinu{from{opacity:0;transform:translateY(-14px)}}
+.hero h2 .wd{display:inline-block;animation:wdrise .7s var(--ease) both}
+@keyframes wdrise{from{opacity:0;transform:translateY(.45em)}}
 .pane .hero{margin-bottom:20px}
 .card{position:relative;border-radius:10px;padding:20px 20px 18px;margin-bottom:14px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
 .card h3{font:400 26px/1.1 var(--serif);letter-spacing:-.005em;margin-bottom:4px}
@@ -143,10 +153,15 @@ const $=id=>document.getElementById(id);
 $('navlogo').innerHTML=KoiMark(24);$('ver').textContent=qs.get('v')||'';
 const GLYPH={summon:'<svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/></svg>',apps:'<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><path d="M16.5 13.5v6M13.5 16.5h6"/></svg>',access:'<svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/></svg>',tips:KoiMark('100%',true),keys:'<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg>',backup:'<svg viewBox="0 0 24 24"><path d="M12 3v11M7.5 9.5L12 14l4.5-4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>',switch:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="8" height="6" rx="1.6"/><rect x="13" y="5" width="8" height="6" rx="1.6"/><rect x="3" y="13" width="8" height="6" rx="1.6"/><rect x="13" y="13" width="8" height="6" rx="1.6"/></svg>'};
 document.querySelectorAll('.hero').forEach(h=>{h.dataset.ready='';});
+const ORDER=[...document.querySelectorAll('.nav a')].map(a=>a.dataset.p);
+const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 function go(p){
- if(p===pane)return;pane=p;
+ if(p===pane)return;const was=pane;pane=p;
  document.querySelectorAll('.nav a').forEach(a=>a.classList.toggle('on',a.dataset.p===p));
- document.querySelectorAll('.pane').forEach(s=>s.classList.toggle('on',s.id==='p-'+p));
+ const old=was&&document.getElementById('p-'+was),nw=document.getElementById('p-'+p),down=ORDER.indexOf(p)>ORDER.indexOf(was);
+ document.querySelectorAll('.pane').forEach(s=>{s.classList.remove('leave','from-d','from-u');s.classList.toggle('on',s===nw)});
+ if(old&&!RM()){old.classList.add('leave');clearTimeout(old._lt);old._lt=setTimeout(()=>old.classList.remove('leave'),240);void nw.offsetWidth;nw.classList.add(down?'from-d':'from-u')}
+ {const t=nw.querySelector('.hero h2');if(t&&!t.dataset.w){t.dataset.w=1;t.innerHTML=t.textContent.split(' ').map((w,i)=>'<span class="wd" style="animation-delay:'+(120+i*90)+'ms">'+esc(w)+'</span>').join(' ')}}
  const h=document.querySelector('#p-'+p+' .hero');
  if(!h.querySelector('.hb'))KoiHero(h,GLYPH[p]||KoiMark('100%',true));else{h.classList.remove('enter');void h.offsetWidth;h.classList.add('enter')}
  document.querySelectorAll('#p-'+p+' .anim').forEach(c=>{c.style.animation='none';void c.offsetWidth;c.style.animation=''});
@@ -181,7 +196,7 @@ function render(){
  $('accChip').textContent=!p.needed?'Not needed':bad?'Action needed':'All set';
  $('permT').textContent=!p.needed?'Nothing to do':!p.trusted?'Koi needs Accessibility':deaf?'macOS is not passing keys to Koi':!p.hook&&p.err?'The key hook did not start':'Accessibility is on';
  $('permS').textContent=!p.needed?'None of your hotkeys need it.':bad?'In Accessibility, select Koi, click the minus button, then add Koi again with plus. After an update, switching it off and on is not enough. Koi turns the hotkey on by itself, no restart.':'Your modifier-only hotkeys are live.';
- $('permGo').textContent=bad?'Fix it':'Open Accessibility settings';
+ $('permGo').textContent=bad?'Fix it':'Open Accessibility settings';$('permGo').classList.toggle('ghost',!bad);   // 2.3: the accent only when something needs doing
  document.querySelectorAll('.btn,.rec,.x').forEach(b=>{if(!b._j){b._j=1;KoiSpring.jelly(b,1.04)}});
 }
 async function refresh(){st=await api.s.get();render();renderSw()}
@@ -265,7 +280,7 @@ let toastT=null,undoFn=null;
 function toast(t,undo){$('toastT').textContent=t;$('toastU').style.display=undo?'':'none';undoFn=undo||null;$('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').classList.remove('on');undoFn=null},6000)}
 $('toastU').onclick=async()=>{const f=undoFn;undoFn=null;$('toast').classList.remove('on');if(f)await f()};
 $('list').onclick=async e=>{
- const x=e.target.closest('[data-x]');if(x){const i=+x.dataset.x,r=await api.s.removeHotkey(i);await refresh();if(r&&r.gone){const g=r.gone;toast('Removed the hotkey for '+g.name+'.',async()=>{const rr=await api.s.restoreHotkey(i,g);if(!rr.ok){const m=$('m2');m.textContent=rr.msg||'Could not bring it back.';setTimeout(()=>m.textContent='',3500)}await refresh();toast('The hotkey for '+g.name+' is back.')})}return}
+ const x=e.target.closest('[data-x]');if(x){const i=+x.dataset.x,r=await api.s.removeHotkey(i);await refresh();if(r&&r.gone){const g=r.gone;toast('Removed the hotkey for '+g.name,async()=>{const rr=await api.s.restoreHotkey(i,g);if(!rr.ok){const m=$('m2');m.textContent=rr.msg||'Could not bring it back.';setTimeout(()=>m.textContent='',3500)}await refresh();toast('The hotkey for '+g.name+' is back')})}return}
  const b=e.target.closest('.rec[data-i]');if(b){const i=+b.dataset.i;startRec(b,acc=>api.s.updateHotkey(i,acc))}
 };
 addEventListener('focus',()=>{if(!rec)refresh()});
