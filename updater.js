@@ -32,7 +32,9 @@ const updDir = () => path.join(C.app.getPath('userData'), 'update');
 const log = (...a) => { try { fs.mkdirSync(C.app.getPath('logs'), { recursive: true }); fs.appendFileSync(path.join(C.app.getPath('logs'), 'koi.log'), `[${new Date().toISOString()}] updater: ${a.join(' ')}\n`); } catch {} };
 // removing a staged ~200 MB app happens off the main thread, so the menu bar never stalls
 function clearStaged() { const d = updDir(), gone = d + '.old-' + Date.now(); try { fs.renameSync(d, gone); fs.promises.rm(gone, { recursive: true, force: true }).catch(() => {}); } catch {} state.staged = null; }
-const snapshot = () => ({ ...state, current: curV(), lastCheck, theme: (C.settings && C.settings().theme) || 'dark' });
+// the version you have is always this build's (package.json via C.version); only the screenshots may show another
+let previewCur = null;
+const snapshot = () => ({ ...state, current: previewCur || curV(), lastCheck, theme: (C.settings && C.settings().theme) || 'dark' });
 function push() { const s = snapshot(); C.onState && C.onState(s); if (popup && !popup.isDestroyed()) { try { popup.webContents.send('upd:state', s); } catch {} } }
 function set(patch) { Object.assign(state, patch); push(); }
 
@@ -171,5 +173,5 @@ function start(ctx) {
   try { powerMonitor.on('resume', () => setTimeout(() => check(false), 8000)); } catch {}
 }
 // tests only: paint the card in a given state without touching GitHub
-function _preview(s) { Object.assign(state, s); showCard(); push(); return popup; }
+function _preview(s) { const { current, ...rest } = s || {}; previewCur = current || null; Object.assign(state, rest); showCard(); push(); return popup; }
 module.exports = { start, actions, snapshot: () => (C ? snapshot() : state), _swapScript: swapScript, _newer: newer, _preview };

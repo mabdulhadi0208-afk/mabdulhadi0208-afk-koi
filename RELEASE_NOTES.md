@@ -1,3 +1,11 @@
+## Koi 2.3.1: the right numbers
+
+- **The right version, always.** Koi never shows an old number for the version you have. The menu-bar panel and About read it from Koi itself, and an update reads from the version you have to the new one.
+- **An update card that says more.** It tells you what kind of update it is (fixes and polish, new features or a new major), and the download counts its percent as it goes.
+- **Checked in light too.** The Hotkeys window and the tour were gone over in warm paper as well as deep ink.
+
+**Download:** [Apple Silicon](https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest/download/Koi-mac-arm64.dmg) · [Intel](https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest/download/Koi-mac-x64.dmg). Already on Koi? It updates itself.
+
 ## Koi 2.3: the immersive round
 
 - **A fan with depth.** Icons arc out on springs, one after another, each on a soft shadow. The one you point at lifts and its letter rises, and launching swells the icon into the app.

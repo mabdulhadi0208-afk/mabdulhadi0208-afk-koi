@@ -19,7 +19,7 @@ body{padding:40px 22px 20px}
 .acts{display:flex;gap:8px;justify-content:center;animation:cardin .5s var(--ease) .16s both}
 .fine{text-align:center;font:400 11px/1.5 var(--font);color:var(--fg3);margin-top:14px}
 </style></head><body><div class="drag"></div>
-<div class="hero" id="hero"><div class="hero-ic" id="big"></div><div class="hero-tx"><h2>Koi</h2><div class="lead">Every app, one flick away. A springy fan app switcher for your Mac, from the Lumen family.</div><span class="ver" id="v">Version 2.0.0</span></div></div>
+<div class="hero" id="hero"><div class="hero-ic" id="big"></div><div class="hero-tx"><h2>Koi</h2><div class="lead">Every app, one flick away. A springy fan app switcher for your Mac, from the Lumen family.</div><span class="ver" id="v">Koi</span></div></div>
 <div class="glance"><div class="gl"><span class="ri"><svg viewBox="0 0 24 24"><path d="M12 12L6 5M12 12h8M12 12l-6 7"/></svg></span><div><b>8</b><span>wedges per page</span></div></div><div class="gl"><span class="ri"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7v5l3 2"/></svg></span><div><b>Idle</b><span>Uses no power while closed</span></div></div><div class="gl"><span class="ri"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></span><div><b>3 s</b><span>to update</span></div></div></div>
 <div class="acts"><button class="btn" id="upd">Check for updates</button><button class="btn ghost" id="notes">Release notes</button></div>
 <div class="fine">No emojis, no tracking, no network except the update check.</div>
@@ -28,7 +28,7 @@ body{padding:40px 22px 20px}
 const q=new URLSearchParams(location.search),api=window.koiAPI&&window.koiAPI.pop;
 if(q.get('theme')==='light')document.documentElement.classList.remove('dark');
 const hero=document.getElementById('hero');KoiHero(hero,KoiMark('100%',true));document.getElementById('big').innerHTML=KoiMark(62,false,true);
-document.getElementById('v').textContent='Version '+(q.get('v')||'2.0.0');
+document.getElementById('v').textContent=q.get('v')?'Version '+q.get('v'):'Koi';
 document.querySelectorAll('.btn').forEach(b=>KoiSpring.jelly(b));
 addEventListener('keydown',e=>{if(e.key==='Escape'||(e.metaKey&&(e.key==='w'||e.key==='W'))){e.preventDefault();window.close()}});
 document.getElementById('upd').onclick=()=>api&&api.action('update');

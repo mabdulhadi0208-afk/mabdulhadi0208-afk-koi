@@ -51,7 +51,7 @@ html,body{background:transparent;overflow:hidden}
 .foot a{color:var(--fg2);cursor:default;padding:4px 8px;margin-right:-8px;border-radius:5px}
 </style></head><body>
 <div id="wrap"><div id="panel" class="glass">
- <div class="chero it" id="hd"><span class="hart" id="hart"></span><div class="ic" id="tile"></div><div><h3>Koi</h3><div class="sub" id="ver">Version 2.0.0</div></div><div class="pill" id="pill"><i></i><span>Up to date</span></div></div>
+ <div class="chero it" id="hd"><span class="hart" id="hart"></span><div class="ic" id="tile"></div><div><h3>Koi</h3><div class="sub" id="ver">Koi</div></div><div class="pill" id="pill"><i></i><span>Up to date</span></div></div>
  <div class="res gem it" id="open"><div class="ri" id="openmk"></div>Open the fan<span class="r" id="ki"></span></div>
  <div class="it" id="upb"><div class="ring"><svg viewBox="0 0 56 56"><circle cx="28" cy="28" r="24" fill="none" stroke="var(--line2)" stroke-width="2"/><circle id="arc" cx="28" cy="28" r="24" fill="none" stroke="var(--accent-ink)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="150.8"/></svg><b id="pct">0%</b></div><div style="min-width:0"><div class="kick">Koi update</div><div class="ut" id="upt">Update ready</div><small id="ups"></small></div><button class="btn" id="upgo">Restart</button></div>
  <div class="sec it">Look and feel</div>
@@ -80,7 +80,7 @@ html,body{background:transparent;overflow:hidden}
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],api=window.koiAPI&&window.koiAPI.pop,{Sp,jelly}=KoiSpring;
 $('#hart').innerHTML=KoiMark('100%',true);$('#tile').innerHTML=KoiMark(36,false,true);$('#openmk').innerHTML=KoiMark(24,false,true);
-let S={theme:'dark',size:1,speed:1.3,sound:false,login:false,autoDownload:true,uiSounds:true,shortcut:'⌥ Space',version:'2.0.0',upd:{status:'idle'}};
+let S={theme:'dark',size:1,speed:1.3,sound:false,login:false,autoDownload:true,uiSounds:true,shortcut:'⌥ Space',version:'',upd:{status:'idle'}};
 const segs={};
 function mkSeg(id,key){const el=$('#'+id),th=el.querySelector('.th'),btns=[...el.querySelectorAll('button')];
  const sx=new Sp(0,300,22),sq=new Sp(0,380,21.4);
@@ -113,7 +113,7 @@ const xf=el=>{el.classList.remove('xf');void el.offsetWidth;el.classList.add('xf
 let lastPill='',lastUpb=false;
 function render(){
  document.documentElement.classList.toggle('dark',S.theme!=='light');
- $('#ver').textContent='Version '+(S.version||'2.0.0');
+ $('#ver').textContent=S.version?'Version '+S.version:'Koi';
  $('#wnr').textContent=S.version?'in '+S.version:'';
  segs.theme(S.theme);segs.size(S.size);segs.speed(S.speed);tSound.init(S.sound);tLogin.init(S.login);tAuto.init(S.autoDownload);tUi.init(S.uiSounds!==false);if(window.KoiSound)KoiSound.set(S.uiSounds!==false);
  const caps=String(S.shortcut||'').split(' ').filter(Boolean).map(k=>`<kbd>${k.replace(/[<>&]/g,'')}</kbd>`).join('');

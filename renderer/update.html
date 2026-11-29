@@ -88,11 +88,19 @@ html,body{height:100%;background:transparent;overflow:hidden}
 .rs .rail i:after{content:"";position:absolute;inset:0;background:#5fbf98;transform-origin:0 50%;transform:scaleX(0)}
 .installing .rs .rail i:after{animation:fillr .5s ease-out forwards}.installing .rs .rail i:nth-child(2):after{animation-delay:.35s}.installing .rs .rail i:nth-child(3):after{animation-delay:.7s}
 @keyframes fillr{to{transform:none}}
+/* 2.3.1: the card says what kind of update it is (fixes, new features, a new major) next to its label, and the download
+   counts its percent. Text only, nothing new animates except the same cross-fade. */
+.kl{display:flex;align-items:center;gap:10px;margin-bottom:6px;min-width:0}
+.kl .kick{margin-bottom:0}
+.kind{display:none;align-items:center;gap:10px;font:500 10px/1 var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--fg3);white-space:nowrap}
+.kind:before{content:'';width:1px;height:10px;background:var(--line2)}
+.has-kind .kind{display:inline-flex}
+.major .kind{color:var(--accent-ink)}
 </style></head><body>
 <div class="card" id="card"><div class="bg"><i></i><i></i><i></i><i></i><span class="lb"></span></div><div class="bignum" id="big"></div><div class="art" id="art"></div><div class="bezel"></div>
  <div class="in">
   <div class="top"><div class="ic"><div class="tile" id="mk"></div><svg class="ring" viewBox="0 0 74 74"><rect class="bgc" x="3" y="3" width="68" height="68" rx="14"/><rect class="fg" id="arc" x="3" y="3" width="68" height="68" rx="14"/></svg><span class="badge"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></span></div>
-   <div class="t"><div class="kick" id="eye">Koi update</div><b id="title">Update Koi</b><small id="sub"></small></div><button class="x" id="close" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+   <div class="t"><div class="kl"><div class="kick" id="eye">Koi update</div><span class="kind" id="kind"></span></div><b id="title">Update Koi</b><small id="sub"></small></div><button class="x" id="close" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="ver gl" id="verrow"><span class="chip" id="from"></span><svg class="arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg><div class="bar" id="bar"><i id="fill"></i><em></em></div><span class="chip v" id="to"></span></div>
   <div class="steps" id="steps"><span data-s="dl"><i><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></i>Download</span><b></b><span data-s="ck"><i><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></i>Check</span><b></b><span data-s="rs"><i><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></i>Restart</span><span class="note" id="note">Your settings come along</span></div>
   <div class="row"><div class="lft"><span class="chip ok"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg>Verified</span><span class="meta" id="m1"></span></div><button class="lnk" id="skip">Skip</button><button class="lnk" id="later">Later</button><button class="btn" id="go">Update now</button></div>
@@ -113,11 +121,14 @@ function enter(){hidden=false;cy.jump(-30);cs.jump(.93);co.jump(0);cy.set(0);cs.
 function leave(){hidden=true;cy.set(-18);cs.set(.96);co.set(0)}
 document.querySelectorAll('.btn,.lnk,.x').forEach(b=>jelly(b));
 const fmt=b=>(b/1048576).toFixed(1)+' MB',secs=s=>s>=60?Math.round(s/60)+' min':Math.max(1,s)+' s';let U={};
-let lastS='';const xf=el=>{el.classList.remove('xf');void el.offsetWidth;el.classList.add('xf')};
+let lastS='',lastK='';
+// what kind of update: compares the version you have with the new one
+const kindOf=(a,b)=>{const p=x=>String(x||'').replace(/^v/,'').split('.').map(n=>parseInt(n,10)||0),A=p(a),B=p(b);if(!a||!b)return '';if(B[0]>A[0])return 'Major update';if(B[0]===A[0]&&B[1]>A[1])return 'New features';if(B[0]===A[0]&&B[1]===A[1]&&B[2]>A[2])return 'Fixes and polish';return ''};const xf=el=>{el.classList.remove('xf');void el.offsetWidth;el.classList.add('xf')};
 function paint(u){
  if(!u)return;U=u;if(u.theme)document.documentElement.classList.toggle('dark',u.theme!=='light');if(hidden)enter();
  const s=u.status,v=String(u.latest||'').replace(/^v/,'');
  card.className='card show '+s+(['checking','downloading','unpacking'].includes(s)?' busy':'')+(s==='checking'||s==='unpacking'||(s==='downloading'&&!u.size)?' spin':'')+(s==='ready'?' verified':'')+(v&&s!=='error'&&s!=='uptodate'?' has-big':'');
+ const kd=['available','downloading','unpacking','ready'].includes(s)?kindOf(u.current,v):'';card.classList.toggle('has-kind',!!kd);card.classList.toggle('major',kd==='Major update');$('#kind').textContent=kd;if(kd&&lastK&&kd!==lastK)xf($('#kind'));lastK=kd;
  $('#big').textContent=s==='error'||s==='uptodate'?'':v;$('#rnum').textContent=v;
  $('#from').textContent=u.current||'';$('#to').textContent=s==='uptodate'?(u.current||''):(v||u.current||'');$('#verrow').classList.toggle('solo',s==='uptodate'||!v);
  const T={available:['New version',`Koi ${v} is here`,u.size?`${fmt(u.size)}, downloads in the background while you work`:'Downloads in the background while you work'],
@@ -131,7 +142,7 @@ function paint(u){
  $('#eye').textContent=T[0];$('#title').textContent=T[1];$('#sub').textContent=T[2];
  if(lastS&&s!==lastS){xf($('#title'));xf($('#sub'));if(s==='ready'&&window.KoiSound)KoiSound.done(true)}lastS=s;
  fw.set(s==='ready'||s==='unpacking'||s==='installing'||s==='uptodate'?100:s==='downloading'?(u.progress||0):0);
- $('#m1').textContent=s==='downloading'&&u.size?`${fmt(u.bytes||0)} of ${fmt(u.size)}`:'';
+ $('#m1').textContent=s==='downloading'&&u.size?`${fmt(u.bytes||0)} of ${fmt(u.size)}, ${Math.max(0,Math.min(100,Math.round(u.progress||0)))}%`:'';
  // where the update is: Download, Check, Restart (done, now, or still to come)
  const at={available:0,checking:-1,downloading:0,unpacking:1,ready:2,installing:3,uptodate:3,error:-1}[s];const ix={dl:0,ck:1,rs:2};
  document.querySelectorAll('#steps span[data-s]').forEach(e=>{const i=ix[e.dataset.s];e.classList.toggle('done',at>i);e.classList.toggle('now',at===i)});
@@ -144,5 +155,5 @@ $('#go').onclick=()=>{if(!api)return;const s=U.status;if(s==='ready')api.action(
 $('#later').onclick=()=>api&&api.action('later');$('#skip').onclick=()=>api&&api.action('skip');$('#close').onclick=()=>api&&api.action('close');
 // 2.2: Return does the main thing, Esc closes the card for now
 addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#go').click()}else if(e.key==='Escape'){e.preventDefault();if(api)api.action(U.status==='uptodate'||U.status==='error'?'close':'later')}});
-if(api){api.state().then(paint);api.onState(paint);api.onHide&&api.onHide(leave)}else{paint({status:'downloading',latest:'v2.0.0',current:'1.0.20',size:98000000,bytes:41000000,progress:42,speed:6200000,eta:9,lastCheck:Date.now()})}
+if(api){api.state().then(paint);api.onState(paint);api.onHide&&api.onHide(leave)}else{paint({status:'downloading',latest:'v2.3.1',current:'2.3.0',size:98000000,bytes:41000000,progress:42,speed:6200000,eta:9,lastCheck:Date.now()})}
 </script></body></html>

@@ -572,16 +572,15 @@ const later=(ms,f)=>setTimeout(()=>{if(!cancel)f()},ms);
 const POOLS='<div class="pools"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i></div>';
 function gate(){S.film=true;F.style.display='block';bk.style.transition='none';bk.style.opacity=1;scene.innerHTML=POOLS+'<div class="brand"><div class="mk">'+logo(150)+'</div><p style="animation:none;opacity:1;font-size:18px;margin-top:4px">The Koi '+esc(KMM)+' film</p><div class="btns" style="animation:none;opacity:1"><button class="pr" id="g1">Play with sound</button><button id="g0">Play without sound</button></div></div>';$('#g1').onclick=()=>playFilm(true);$('#g0').onclick=()=>playFilm(false)}
 
-const KV=(()=>{const q=new URLSearchParams(location.search).get('v');if(q)return q;const v='__KOI_VERSION__';return v.indexOf('__')===0?'2.3.0':v})();
+const KV=(()=>{const q=new URLSearchParams(location.search).get('v');if(q)return q;const v='__KOI_VERSION__';return v.indexOf('__')===0?'2.3.1':v})();
 const KMM=String(KV).split('.').slice(0,2).join('.');if($('#heye'))$('#heye').textContent='Koi '+KMM;
 const FROM=(new URLSearchParams(location.search).get('from')||'').replace(/[^0-9a-z.\-]/gi,'').slice(0,20);
 // What's new: only this version's changes
-const WN_TAG='The immersive round: depth, glide and a little cinema, still with no lag.';
+const WN_TAG='A tidy-up round: the right numbers, a clearer update card, both themes checked.';
 const WHATS_NEW=[
- ['01','A fan with depth','Icons arc out on springs, one after another, each on a soft shadow. The one you point at lifts and its letter rises, and launching swells the icon into the app.','#1f6b52'],
- ['02','Windows that follow you','In the window switcher, previews slide along with the selection, and the window you pick zooms toward you as you let go.','#1f6b52'],
- ['03','Smooth from end to end','Hotkeys sections cross-fade and their titles rise word by word. The panel and the update card cross-fade between states, and a finished update draws its check.','#1f6b52'],
- ['04','Small things, fixed','Koi shows its own version everywhere. Sizes read S, M, L, XL, Motion reads the same in the tour and the panel, and the panel rows line up.','#1f6b52']];
+ ['01','The right version, always','Koi never shows an old number for the version you have. The panel and About read it from Koi itself, and an update reads from the version you have to the new one.','#1f6b52'],
+ ['02','An update card that says more','It tells you what kind of update it is: fixes and polish, new features or a new major. The download counts its percent as it goes.','#1f6b52'],
+ ['03','Checked in light too','The Hotkeys window and the tour were gone over in warm paper as well as deep ink, so both themes look right.','#1f6b52']];
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 // 2.3: the camera. Every scene starts a touch close and settles back, once (no loop); words rise one by one
 function push(ms=6500){if(RM())return;try{scene.animate([{transform:'scale(1.045)'},{transform:'scale(1)'}],{duration:ms*FS,easing:'cubic-bezier(.2,.6,.2,1)'})}catch(e){}}
@@ -670,7 +669,7 @@ async function tutorial(){
  scene.innerHTML=MK('hk');await sleep(4200);
  say('10','Every window, one Tab away','Tap Command Tab to jump back to the app you used last. Keep holding and every window appears: previews slide with each Tab, and the one you let go on zooms toward you.');
  key('\u2318 Tab',3600);scene.innerHTML=MK('sw');await sleep(4800);
- say('11','Updates itself','Koi checks quietly and shows each step: Download, Check, Restart. One click swaps it in, your settings come along, and What is new plays once.');
+ say('11','Updates itself','Koi checks quietly, says what kind of update it found, and shows each step: Download, Check, Restart. One click swaps it in, your settings come along, and What is new plays once.');
  scene.innerHTML=MK('up');await sleep(4200);
  say('12','Every shortcut, and a backup','Press ? in the panel to see every key Koi knows. Export your settings and app hotkeys to a file, and import them on any Mac.');
  key('?',1400);scene.innerHTML=MK('keys');await sleep(4400);
