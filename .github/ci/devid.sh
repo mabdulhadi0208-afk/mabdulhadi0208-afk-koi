@@ -58,10 +58,10 @@ case "$cmd" in
     need APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
     f=$1
     out="${RUNNER_TEMP:-/tmp}/notary-$(basename "$f").json"
-    echo "sending $(basename "$f") to Apple's notary service (waits up to ${NOTARY_TIMEOUT:-45m})"
+    echo "sending $(basename "$f") to Apple's notary service (waits up to ${NOTARY_TIMEOUT:-140m})"
     set +e
     xcrun notarytool submit "$f" --apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID" \
-      --wait --timeout "${NOTARY_TIMEOUT:-45m}" --output-format json > "$out"
+      --wait --timeout "${NOTARY_TIMEOUT:-140m}" --output-format json > "$out"
     rc=$?
     set -e
     id=$(plutil -extract id raw -o - "$out" 2>/dev/null || sed -n 's/.*"id" *: *"\([^"]*\)".*/\1/p' "$out" | head -1)

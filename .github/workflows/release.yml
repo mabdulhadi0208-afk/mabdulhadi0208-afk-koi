@@ -43,7 +43,7 @@ jobs:
     # the owner's own Mac (labels self-hosted, macOS, ARM64, lumen-builder); otherwise on GitHub's macos-latest.
     runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && fromJSON('["self-hosted","macOS","ARM64","lumen-builder"]') || 'macos-latest' }}
     # notarization (two apps, then two DMGs) can take a while on Apple's side; each step has its own limit inside this one
-    timeout-minutes: 180
+    timeout-minutes: 330
     env:
       KOI_CERT_P12: ${{ secrets.KOI_CERT_P12 }}
       HAS_DEVID: ${{ secrets.CSC_LINK != '' }}
@@ -230,7 +230,7 @@ jobs:
           if [ "${SIGN_MODE:-}" = devid ]; then
             for f in dist/Koi-mac-arm64.dmg dist/Koi-mac-x64.dmg; do
               bash .github/ci/devid.sh sign "$f"
-              bash .github/ci/limit.sh 2700 bash .github/ci/devid.sh notarize "$f"
+              bash .github/ci/limit.sh 9000 bash .github/ci/devid.sh notarize "$f"
               bash .github/ci/devid.sh staple "$f"
               bash .github/ci/devid.sh check-dmg "$f"
             done
