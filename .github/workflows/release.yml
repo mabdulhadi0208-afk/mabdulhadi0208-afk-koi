@@ -146,7 +146,7 @@ jobs:
             # electron-builder signs from the keychain devid.sh made (CSC_KEYCHAIN, identity by its SHA-1 in CSC_NAME); it is
             # never given CSC_LINK, which would make it build a second keychain of its own (that failed to unlock on CI)
             export CSC_KEYCHAIN="$DEVID_KEYCHAIN" CSC_NAME="$DEVID_SIGN"
-            export CSC_IDENTITY_AUTO_DISCOVERY=true; tries=2; limit=2700; extra="-c.forceCodeSigning=true"
+            export CSC_IDENTITY_AUTO_DISCOVERY=true; tries=1; limit=12000; extra="-c.forceCodeSigning=true"
           else
             export CSC_IDENTITY_AUTO_DISCOVERY=false; unset APPLE_ID APPLE_APP_SPECIFIC_PASSWORD; tries=3; limit=900; extra="-c.mac.identity=null"
           fi
