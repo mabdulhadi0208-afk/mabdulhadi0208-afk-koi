@@ -105,7 +105,10 @@ jobs:
         run: |
           set -euo pipefail
           bash .github/ci/devid.sh keychain
-          . <(grep -E '^DEVID_(SIGN|KEYCHAIN)=' "$GITHUB_ENV" | sed 's/^/export /')
+          # devid.sh wrote DEVID_SIGN and DEVID_KEYCHAIN to $GITHUB_ENV, which only later steps see: read them back here
+          # (eval, not `. <(...)`: the runner's bash 3.2 cannot source a process substitution)
+          eval "$(grep -E '^DEVID_(SIGN|KEYCHAIN)=[A-Za-z0-9_./-]+$' "$GITHUB_ENV" | tail -2)"
+          [ -n "${DEVID_SIGN:-}" ] && [ -n "${DEVID_KEYCHAIN:-}" ] || { echo "::error::devid.sh did not leave an identity"; exit 1; }
           { echo "KOI_SIGN_IDENTITY=$DEVID_SIGN"; echo "KOI_KEYCHAIN=$DEVID_KEYCHAIN"; echo "KOI_DEVID=1"; echo "SIGN_MODE=devid"; } >> "$GITHUB_ENV"
       - name: Stable signing certificate (only without the Developer ID; keeps Accessibility across updates)
         # Only if the repo has the KOI_CERT_P12 (base64) and KOI_CERT_PASSWORD secrets, made by tools/make-signing-cert.sh.
@@ -134,16 +137,18 @@ jobs:
         # The zips are made from the stapled apps, so the ticket travels with every update.
         shell: bash
         env:
-          CSC_LINK: ${{ secrets.CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
+          unset CSC_LINK CSC_KEY_PASSWORD
           if [ "${SIGN_MODE:-}" = devid ]; then
+            # electron-builder signs from the keychain devid.sh made (CSC_KEYCHAIN, identity by its SHA-1 in CSC_NAME); it is
+            # never given CSC_LINK, which would make it build a second keychain of its own (that failed to unlock on CI)
+            export CSC_KEYCHAIN="$DEVID_KEYCHAIN" CSC_NAME="$DEVID_SIGN"
             export CSC_IDENTITY_AUTO_DISCOVERY=true; tries=2; limit=2700; extra="-c.forceCodeSigning=true"
           else
-            export CSC_IDENTITY_AUTO_DISCOVERY=false; unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD; tries=3; limit=900; extra="-c.mac.identity=null"
+            export CSC_IDENTITY_AUTO_DISCOVERY=false; unset APPLE_ID APPLE_APP_SPECIFIC_PASSWORD; tries=3; limit=900; extra="-c.mac.identity=null"
           fi
           built=0
           for attempt in $(seq 1 $tries); do
