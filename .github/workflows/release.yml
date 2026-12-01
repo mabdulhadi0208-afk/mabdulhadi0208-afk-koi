@@ -8,6 +8,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+# One run at a time per branch: a second push while a release is building waits, then sees the new tag and skips,
+# instead of building and publishing the same version twice. A running release is never cancelled.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   # A quick Linux check first, so a push that is not a release never waits for (or uses up) a Mac runner.
   version:
@@ -102,25 +107,25 @@ jobs:
           if [ -n "$H" ]; then echo "KOI_SIGN_IDENTITY=$H" >> "$GITHUB_ENV"; echo "KOI_KEYCHAIN=$KC" >> "$GITHUB_ENV"; echo "stable identity $H"; else echo "::warning title=signing::no identity in KOI_CERT_P12; ad-hoc signing"; fi
           exit 0
       - run: sed -i.bak "s/__KOI_VERSION__/${{ needs.version.outputs.version }}/" renderer/app.html && rm renderer/app.html.bak
-      - name: Build DMGs and zips (retry on flaky hdiutil)
+      - name: Build the zips first (what the updater downloads; 15 minute limit per attempt)
         shell: bash
         run: |
           for attempt in 1 2 3; do
             echo "=== attempt $attempt"
             for v in /Volumes/Koi*; do [ -e "$v" ] && hdiutil detach "$v" -force || true; done
             rm -rf dist
-            if npx electron-builder --mac --arm64 --x64 --publish never 2>&1 | tee build.log; [ "${PIPESTATUS[0]}" = "0" ]; then exit 0; fi
+            if bash .github/ci/limit.sh 900 npx electron-builder --mac zip --arm64 --x64 --publish never 2>&1 | tee build.log; [ "${PIPESTATUS[0]}" = "0" ]; then exit 0; fi
             msg=$(tail -25 build.log | tr -d '\r' | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
             echo "::warning title=attempt $attempt failed::$msg"
             sleep 8
           done
           exit 1
-      - name: Verify signatures, versions and the files the updater needs
+      - name: Verify signatures, versions and the zips the updater needs
         shell: bash
         run: |
           ls -la dist
           V=${{ needs.version.outputs.version }}
-          for f in Koi-mac-arm64.zip Koi-mac-x64.zip Koi-mac-arm64.dmg Koi-mac-x64.dmg; do [ -s "dist/$f" ] || { echo "::error::missing dist/$f"; exit 1; }; done
+          for f in Koi-mac-arm64.zip Koi-mac-x64.zip; do [ -s "dist/$f" ] || { echo "::error::missing dist/$f"; exit 1; }; done
           for a in dist/mac-arm64/Koi.app dist/mac/Koi.app; do
             if [ -d "$a" ]; then echo "== $a"; codesign -dv "$a" 2>&1 | head -8; codesign --verify --deep --strict "$a" || { echo "::error::signature invalid on $a"; exit 1; }
               got=$(defaults read "$PWD/$a/Contents/Info.plist" CFBundleShortVersionString); [ "$got" = "$V" ] || { echo "::error::$a is $got, expected $V"; exit 1; }; fi
@@ -133,14 +138,49 @@ jobs:
           done
           # the zip must unpack to Koi.app with the right version, exactly like the updater does it
           rm -rf /tmp/kz && mkdir /tmp/kz && ditto -x -k dist/Koi-mac-arm64.zip /tmp/kz && got=$(defaults read /tmp/kz/Koi.app/Contents/Info.plist CFBundleShortVersionString) && [ "$got" = "$V" ] || { echo "::error::zip does not unpack to Koi.app $V"; exit 1; }
-      - uses: softprops/action-gh-release@v2
+      - name: Publish the zips as soon as they passed
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ needs.version.outputs.version }}
           name: Koi ${{ needs.version.outputs.version }}
           body_path: RELEASE_NOTES.md
           files: |
-            dist/*.dmg
-            dist/*.zip
+            dist/Koi-mac-arm64.zip
+            dist/Koi-mac-x64.zip
+          make_latest: true
+      - name: Build the DMGs (15 minute limit, one retry; hdiutil once hung for 51 minutes here)
+        shell: bash
+        run: |
+          V=${{ needs.version.outputs.version }}
+          ok=0
+          for attempt in 1 2; do
+            echo "=== attempt $attempt"
+            for v in /Volumes/Koi*; do [ -e "$v" ] && hdiutil detach "$v" -force || true; done
+            rm -f dist/*.dmg
+            if bash .github/ci/limit.sh 900 npx electron-builder --mac dmg --arm64 --x64 --publish never 2>&1 | tee dmg.log; [ "${PIPESTATUS[0]}" = "0" ]; then ok=1; break; fi
+            msg=$(tail -25 dmg.log | tr -d '\r' | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+            echo "::warning title=DMG attempt $attempt failed::$msg"
+            sleep 8
+          done
+          [ "$ok" = 1 ] || { echo "::error::could not build the DMGs"; exit 1; }
+          # each DMG holds a signed Koi.app of this version
+          for f in Koi-mac-arm64.dmg Koi-mac-x64.dmg; do
+            [ -s "dist/$f" ] || { echo "::error::missing dist/$f"; exit 1; }
+            M=$(mktemp -d); hdiutil attach -nobrowse -quiet -readonly -mountpoint "$M" "dist/$f" || { echo "::error::$f does not mount"; exit 1; }
+            got=$(defaults read "$M/Koi.app/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null)
+            codesign --verify --deep --strict "$M/Koi.app"; sig=$?
+            hdiutil detach -quiet "$M" || hdiutil detach -force "$M" || true
+            [ "$got" = "$V" ] && [ "$sig" = 0 ] && echo "$f holds a signed Koi.app $V" || { echo "::error::$f holds Koi.app '$got' (signature check $sig), expected a signed $V"; exit 1; }
+          done
+      - name: Add the DMGs to the release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.version.outputs.version }}
+          name: Koi ${{ needs.version.outputs.version }}
+          body_path: RELEASE_NOTES.md
+          files: |
+            dist/Koi-mac-arm64.dmg
+            dist/Koi-mac-x64.dmg
           make_latest: true
       - uses: actions/upload-artifact@v4
         with:
