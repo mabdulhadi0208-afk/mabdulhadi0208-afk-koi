@@ -1,3 +1,11 @@
+## Koi 2.3.2: signed and notarized
+
+- **Signed and notarized.** Koi is now signed and notarized by its developer, so macOS opens it without warnings and permissions stay granted across updates.
+- **Grant them once more.** Allow Koi in Accessibility, Input Monitoring and Screen Recording once more after this update, and from now on they stick.
+- **A seal on the update card.** The card shows Signed next to Verified when your copy is signed by its developer, read from Koi's own signature.
+
+**Download:** [Apple Silicon](https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest/download/Koi-mac-arm64.dmg) · [Intel](https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest/download/Koi-mac-x64.dmg). Already on Koi? It updates itself.
+
 ## Koi 2.3.1: the right numbers
 
 - **The right version, always.** Koi never shows an old number for the version you have. The menu-bar panel and About read it from Koi itself, and an update reads from the version you have to the new one.

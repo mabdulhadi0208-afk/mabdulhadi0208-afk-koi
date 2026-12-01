@@ -2,6 +2,12 @@ name: Build and release Koi
 # A release is cut when package.json on main has a version that is not tagged yet (bump "version" to release).
 # The updater inside Koi reads https://github.com/<repo>/releases/latest, then downloads Koi-mac-<arch>.zip
 # (falling back to the .dmg), so every release must carry both zips and both DMGs.
+# Signing (2.3.2): with the CSC_LINK secret (base64 .p12 of the Developer ID Application certificate) and
+# CSC_KEY_PASSWORD, build/afterPack.js signs the koi-switch helper first, electron-builder signs the rest inside out with
+# the hardened runtime, a secure timestamp and build/entitlements.mac*.plist, then notarizes (APPLE_ID,
+# APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID) and staples each app before the zips are made; the DMGs are signed,
+# notarized and stapled by .github/ci/devid.sh. A failed notarization fails the run. Without CSC_LINK: the self-signed
+# KOI_CERT_P12 certificate if it exists, otherwise ad-hoc, exactly as before.
 on:
   push:
     branches: [main]
@@ -36,9 +42,11 @@ jobs:
     # GitHub's Apple Silicon runners are often short: with the repository variable USE_SELF_HOSTED=true the job runs on
     # the owner's own Mac (labels self-hosted, macOS, ARM64, lumen-builder); otherwise on GitHub's macos-latest.
     runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && fromJSON('["self-hosted","macOS","ARM64","lumen-builder"]') || 'macos-latest' }}
-    timeout-minutes: 60
+    # notarization (two apps, then two DMGs) can take a while on Apple's side; each step has its own limit inside this one
+    timeout-minutes: 180
     env:
       KOI_CERT_P12: ${{ secrets.KOI_CERT_P12 }}
+      HAS_DEVID: ${{ secrets.CSC_LINK != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -86,10 +94,23 @@ jobs:
           native/bin/koi-switch --restore
       - name: Key hook that only listens to keys (falls back to the stock build if it cannot compile)
         run: node build/patch-uiohook.js
-      - name: Stable signing certificate (optional; keeps Accessibility across updates)
+      - name: Developer ID (keeps every permission across updates, and macOS opens Koi without a warning)
+        # Only if the repo has the CSC_LINK (base64 .p12) and CSC_KEY_PASSWORD secrets. Nothing is committed: the key lives
+        # only in the secret and in a throwaway keychain on this runner (removed again at the end).
+        if: env.HAS_DEVID == 'true'
+        shell: bash
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          bash .github/ci/devid.sh keychain
+          . <(grep -E '^DEVID_(SIGN|KEYCHAIN)=' "$GITHUB_ENV" | sed 's/^/export /')
+          { echo "KOI_SIGN_IDENTITY=$DEVID_SIGN"; echo "KOI_KEYCHAIN=$DEVID_KEYCHAIN"; echo "KOI_DEVID=1"; echo "SIGN_MODE=devid"; } >> "$GITHUB_ENV"
+      - name: Stable signing certificate (only without the Developer ID; keeps Accessibility across updates)
         # Only if the repo has the KOI_CERT_P12 (base64) and KOI_CERT_PASSWORD secrets, made by tools/make-signing-cert.sh.
         # Nothing is committed: the key lives only in the secret and in a throwaway keychain on this runner.
-        if: env.KOI_CERT_P12 != ''
+        if: env.KOI_CERT_P12 != '' && env.HAS_DEVID != 'true'
         env:
           KOI_CERT_P12: ${{ secrets.KOI_CERT_P12 }}
           KOI_CERT_PASSWORD: ${{ secrets.KOI_CERT_PASSWORD }}
@@ -107,19 +128,46 @@ jobs:
           if [ -n "$H" ]; then echo "KOI_SIGN_IDENTITY=$H" >> "$GITHUB_ENV"; echo "KOI_KEYCHAIN=$KC" >> "$GITHUB_ENV"; echo "stable identity $H"; else echo "::warning title=signing::no identity in KOI_CERT_P12; ad-hoc signing"; fi
           exit 0
       - run: sed -i.bak "s/__KOI_VERSION__/${{ needs.version.outputs.version }}/" renderer/app.html && rm renderer/app.html.bak
-      - name: Build the zips first (what the updater downloads; 15 minute limit per attempt)
+      - name: Build, sign and notarize both apps, then zip them (what the updater downloads)
+        # Developer ID: electron-builder signs inside out, notarizes and staples each app (up to 45 minutes per attempt,
+        # two attempts). Otherwise the old self-signed or ad-hoc signature from build/afterPack.js (15 minutes, three).
+        # The zips are made from the stapled apps, so the ticket travels with every update.
         shell: bash
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          for attempt in 1 2 3; do
+          if [ "${SIGN_MODE:-}" = devid ]; then
+            export CSC_IDENTITY_AUTO_DISCOVERY=true; tries=2; limit=2700; extra="-c.forceCodeSigning=true"
+          else
+            export CSC_IDENTITY_AUTO_DISCOVERY=false; unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD; tries=3; limit=900; extra="-c.mac.identity=null"
+          fi
+          built=0
+          for attempt in $(seq 1 $tries); do
             echo "=== attempt $attempt"
             for v in /Volumes/Koi*; do [ -e "$v" ] && hdiutil detach "$v" -force || true; done
             rm -rf dist
-            if bash .github/ci/limit.sh 900 npx electron-builder --mac zip --arm64 --x64 --publish never 2>&1 | tee build.log; [ "${PIPESTATUS[0]}" = "0" ]; then exit 0; fi
+            if bash .github/ci/limit.sh $limit npx electron-builder --mac dir --arm64 --x64 --publish never $extra 2>&1 | tee build.log; [ "${PIPESTATUS[0]}" = "0" ]; then built=1; break; fi
             msg=$(tail -25 build.log | tr -d '\r' | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
             echo "::warning title=attempt $attempt failed::$msg"
             sleep 8
           done
-          exit 1
+          [ "$built" = 1 ] || { echo "::error::could not build, sign and notarize Koi"; exit 1; }
+          if [ "${SIGN_MODE:-}" = devid ]; then
+            for a in dist/mac-arm64/Koi.app dist/mac/Koi.app; do bash .github/ci/devid.sh check-app "$a"; done
+            # the helper keeps its own identifier, and its designated requirement names the team
+            for a in dist/mac-arm64/Koi.app dist/mac/Koi.app; do
+              h="$a/Contents/MacOS/koi-switch"
+              codesign -dv "$h" 2>&1 | grep -q '^Identifier=com.koi.switcher.switch$' || { echo "::error::$h lost its identifier"; exit 1; }
+              codesign -d -r- "$h" 2>&1 | grep -q 'anchor apple generic' || { echo "::error::$h has no Developer ID requirement"; exit 1; }
+            done
+          fi
+          ditto -c -k --sequesterRsrc --keepParent dist/mac-arm64/Koi.app dist/Koi-mac-arm64.zip
+          ditto -c -k --sequesterRsrc --keepParent dist/mac/Koi.app dist/Koi-mac-x64.zip
+          ls -la dist/*.zip
       - name: Verify signatures, versions and the zips the updater needs
         shell: bash
         run: |
@@ -134,7 +182,9 @@ jobs:
           for a in dist/mac-arm64/Koi.app dist/mac/Koi.app; do
             if [ -d "$a" ]; then h="$a/Contents/MacOS/koi-switch"; [ -x "$h" ] || { echo "::error::$h missing or not executable"; exit 1; }
               codesign --verify --strict "$h" || { echo "::error::$h is not signed"; exit 1; }
-              "$h" --selftest >/dev/null || { echo "::error::$h --selftest failed"; exit 1; }; fi
+              "$h" --selftest >/dev/null || { echo "::error::$h --selftest failed"; exit 1; }
+              # Apple's Cmd+Tab must always be restorable by the signed helper
+              "$h" --restore >/dev/null || { echo "::error::$h --restore failed"; exit 1; }; fi
           done
           # the zip must unpack to Koi.app with the right version, exactly like the updater does it
           rm -rf /tmp/kz && mkdir /tmp/kz && ditto -x -k dist/Koi-mac-arm64.zip /tmp/kz && got=$(defaults read /tmp/kz/Koi.app/Contents/Info.plist CFBundleShortVersionString) && [ "$got" = "$V" ] || { echo "::error::zip does not unpack to Koi.app $V"; exit 1; }
@@ -148,21 +198,38 @@ jobs:
             dist/Koi-mac-arm64.zip
             dist/Koi-mac-x64.zip
           make_latest: true
-      - name: Build the DMGs (15 minute limit, one retry; hdiutil once hung for 51 minutes here)
+      - name: Build the DMGs from the signed apps (15 minute limit, one retry; hdiutil once hung for 51 minutes here), then sign, notarize and staple them
         shell: bash
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           V=${{ needs.version.outputs.version }}
-          ok=0
-          for attempt in 1 2; do
-            echo "=== attempt $attempt"
-            for v in /Volumes/Koi*; do [ -e "$v" ] && hdiutil detach "$v" -force || true; done
-            rm -f dist/*.dmg
-            if bash .github/ci/limit.sh 900 npx electron-builder --mac dmg --arm64 --x64 --publish never 2>&1 | tee dmg.log; [ "${PIPESTATUS[0]}" = "0" ]; then ok=1; break; fi
-            msg=$(tail -25 dmg.log | tr -d '\r' | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
-            echo "::warning title=DMG attempt $attempt failed::$msg"
-            sleep 8
+          export CSC_IDENTITY_AUTO_DISCOVERY=false
+          for pair in arm64:dist/mac-arm64/Koi.app x64:dist/mac/Koi.app; do
+            arch=${pair%%:*}; app=${pair#*:}
+            ok=0
+            for attempt in 1 2; do
+              echo "=== $arch attempt $attempt"
+              for v in /Volumes/Koi*; do [ -e "$v" ] && hdiutil detach "$v" -force || true; done
+              rm -f "dist/Koi-mac-$arch.dmg"
+              # --prepackaged: the DMG holds exactly the app that was signed, notarized and stapled above
+              if bash .github/ci/limit.sh 900 npx electron-builder --mac dmg --$arch --prepackaged "$app" --publish never -c.mac.identity=null 2>&1 | tee dmg.log; [ "${PIPESTATUS[0]}" = "0" ] && [ -s "dist/Koi-mac-$arch.dmg" ]; then ok=1; break; fi
+              msg=$(tail -25 dmg.log | tr -d '\r' | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+              echo "::warning title=DMG $arch attempt $attempt failed::$msg"
+              sleep 8
+            done
+            [ "$ok" = 1 ] || { echo "::error::could not build the $arch DMG"; exit 1; }
           done
-          [ "$ok" = 1 ] || { echo "::error::could not build the DMGs"; exit 1; }
+          if [ "${SIGN_MODE:-}" = devid ]; then
+            for f in dist/Koi-mac-arm64.dmg dist/Koi-mac-x64.dmg; do
+              bash .github/ci/devid.sh sign "$f"
+              bash .github/ci/limit.sh 2700 bash .github/ci/devid.sh notarize "$f"
+              bash .github/ci/devid.sh staple "$f"
+              bash .github/ci/devid.sh check-dmg "$f"
+            done
+          fi
           # each DMG holds a signed Koi.app of this version
           for f in Koi-mac-arm64.dmg Koi-mac-x64.dmg; do
             [ -s "dist/$f" ] || { echo "::error::missing dist/$f"; exit 1; }
@@ -189,3 +256,6 @@ jobs:
       - name: Take the signing keychain off this Mac (self-hosted runner only)
         if: always() && runner.environment == 'self-hosted' && env.KOI_KEYCHAIN != ''
         run: security delete-keychain "$KOI_KEYCHAIN" || true
+      - name: Take the Developer ID keychain off this Mac
+        if: always() && env.HAS_DEVID == 'true'
+        run: bash .github/ci/devid.sh cleanup

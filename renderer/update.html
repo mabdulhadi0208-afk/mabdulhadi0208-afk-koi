@@ -71,6 +71,15 @@ html,body{height:100%;background:transparent;overflow:hidden}
 .chip.ok{display:none;align-items:center;gap:5px;color:var(--accent-ink);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent-ink) 45%,transparent)}
 .chip.ok svg{width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .verified .chip.ok{display:inline-flex}
+/* 2.3.2: the signature seal. A Developer ID signed, notarized Koi wears it next to Verified: a ring that closes around a
+   check on a spring as the chip slides in. Only shown when macOS itself says the copy is signed. */
+.chip.sg{display:none;align-items:center;gap:6px;color:var(--fg2);box-shadow:inset 0 0 0 1px var(--line2);opacity:0;transform:translateX(-6px)}
+.signed .chip.sg{display:inline-flex;animation:sgIn .6s cubic-bezier(.2,.9,.25,1.15) .15s forwards}
+.chip.sg i{width:13px;height:13px;border-radius:50%;box-shadow:inset 0 0 0 1.3px var(--accent-ink);display:grid;place-items:center}
+.chip.sg i svg{width:8px;height:8px;stroke:var(--accent-ink);fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;transform:scale(.3);opacity:0}
+.signed .chip.sg i svg{animation:sgChk .5s cubic-bezier(.2,.9,.25,1.3) .45s forwards}
+@keyframes sgIn{to{opacity:1;transform:none}}@keyframes sgChk{to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.signed .chip.sg,.signed .chip.sg i svg{animation:none;opacity:1;transform:none}}
 .meta{min-width:0;font-size:11.5px;color:var(--fg2);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:4px}
 .lnk{all:unset;cursor:default;height:36px;padding:0 12px;border-radius:6px;font:450 13px/36px var(--font);color:var(--fg2)}
 .row .btn{height:36px}
@@ -103,7 +112,7 @@ html,body{height:100%;background:transparent;overflow:hidden}
    <div class="t"><div class="kl"><div class="kick" id="eye">Koi update</div><span class="kind" id="kind"></span></div><b id="title">Update Koi</b><small id="sub"></small></div><button class="x" id="close" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="ver gl" id="verrow"><span class="chip" id="from"></span><svg class="arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg><div class="bar" id="bar"><i id="fill"></i><em></em></div><span class="chip v" id="to"></span></div>
   <div class="steps" id="steps"><span data-s="dl"><i><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></i>Download</span><b></b><span data-s="ck"><i><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></i>Check</span><b></b><span data-s="rs"><i><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></i>Restart</span><span class="note" id="note">Your settings come along</span></div>
-  <div class="row"><div class="lft"><span class="chip ok"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg>Verified</span><span class="meta" id="m1"></span></div><button class="lnk" id="skip">Skip</button><button class="lnk" id="later">Later</button><button class="btn" id="go">Update now</button></div>
+  <div class="row"><div class="lft"><span class="chip ok"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg>Verified</span><span class="chip sg" id="sg"><i><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></i>Signed</span><span class="meta" id="m1"></span></div><button class="lnk" id="skip">Skip</button><button class="lnk" id="later">Later</button><button class="btn" id="go">Update now</button></div>
  </div>
  <div class="rs"><div class="orb" id="orb"></div><div><div class="kick">Updating</div><b>Restarting Koi</b><small>Back in about 3 seconds, right where you left it</small><div class="rail"><i></i><i></i><i></i></div></div><div class="num" id="rnum"></div></div>
  <div class="sheen"></div><div class="edge" id="edge"></div>
@@ -128,6 +137,8 @@ function paint(u){
  if(!u)return;U=u;if(u.theme)document.documentElement.classList.toggle('dark',u.theme!=='light');if(hidden)enter();
  const s=u.status,v=String(u.latest||'').replace(/^v/,'');
  card.className='card show '+s+(['checking','downloading','unpacking'].includes(s)?' busy':'')+(s==='checking'||s==='unpacking'||(s==='downloading'&&!u.size)?' spin':'')+(s==='ready'?' verified':'')+(v&&s!=='error'&&s!=='uptodate'?' has-big':'');
+ // 2.3.2: the seal, when this copy is signed by its developer (and says so when Apple notarized it)
+ const sg=u.signed&&u.signed.name?u.signed:null;card.classList.toggle('signed',!!sg&&['available','ready','uptodate'].includes(s));$('#sg').title=sg?`Signed by ${sg.name} (Developer ID, team ${sg.team})${sg.notarized?', notarized by Apple':''}`:'';
  const kd=['available','downloading','unpacking','ready'].includes(s)?kindOf(u.current,v):'';card.classList.toggle('has-kind',!!kd);card.classList.toggle('major',kd==='Major update');$('#kind').textContent=kd;if(kd&&lastK&&kd!==lastK)xf($('#kind'));lastK=kd;
  $('#big').textContent=s==='error'||s==='uptodate'?'':v;$('#rnum').textContent=v;
  $('#from').textContent=u.current||'';$('#to').textContent=s==='uptodate'?(u.current||''):(v||u.current||'');$('#verrow').classList.toggle('solo',s==='uptodate'||!v);
@@ -138,7 +149,7 @@ function paint(u){
   ready:['Ready',`Koi ${v} is ready`,'Downloaded and checked. Restart whenever you like.'],
   installing:['Updating','Restarting Koi',''],
   error:['Update paused','The update hit a snag',u.error?String(u.error).slice(0,90)+'. Koi keeps working as it is.':'Try again in a moment. Koi keeps working as it is.'],
-  uptodate:['All good',`Koi ${u.current||''} is up to date`,'You have the newest Koi.']}[s]||['Koi update','Update Koi',''];
+  uptodate:['All good',`Koi ${u.current||''} is up to date`,sg&&sg.notarized?'You have the newest Koi, signed and notarized.':'You have the newest Koi.']}[s]||['Koi update','Update Koi',''];
  $('#eye').textContent=T[0];$('#title').textContent=T[1];$('#sub').textContent=T[2];
  if(lastS&&s!==lastS){xf($('#title'));xf($('#sub'));if(s==='ready'&&window.KoiSound)KoiSound.done(true)}lastS=s;
  fw.set(s==='ready'||s==='unpacking'||s==='installing'||s==='uptodate'?100:s==='downloading'?(u.progress||0):0);
@@ -155,5 +166,5 @@ $('#go').onclick=()=>{if(!api)return;const s=U.status;if(s==='ready')api.action(
 $('#later').onclick=()=>api&&api.action('later');$('#skip').onclick=()=>api&&api.action('skip');$('#close').onclick=()=>api&&api.action('close');
 // 2.2: Return does the main thing, Esc closes the card for now
 addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#go').click()}else if(e.key==='Escape'){e.preventDefault();if(api)api.action(U.status==='uptodate'||U.status==='error'?'close':'later')}});
-if(api){api.state().then(paint);api.onState(paint);api.onHide&&api.onHide(leave)}else{paint({status:'downloading',latest:'v2.3.1',current:'2.3.0',size:98000000,bytes:41000000,progress:42,speed:6200000,eta:9,lastCheck:Date.now()})}
+if(api){api.state().then(paint);api.onState(paint);api.onHide&&api.onHide(leave)}else{paint({status:'downloading',latest:'v2.3.2',current:'2.3.1',signed:{name:'Nauman Munir',team:'F44TV4P765',notarized:true},size:98000000,bytes:41000000,progress:42,speed:6200000,eta:9,lastCheck:Date.now()})}
 </script></body></html>

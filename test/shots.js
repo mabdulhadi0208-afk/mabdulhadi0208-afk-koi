@@ -34,8 +34,10 @@ app.whenReady().then(async () => {
   const PV = require('../package.json').version, NEW = 'v' + PV;
   const OLD = (() => { const [a, b, c] = PV.split('.').map(Number); return c > 0 ? `${a}.${b}.${c - 1}` : b > 0 ? `${a}.${b - 1}.0` : `${Math.max(0, a - 1)}.0.0`; })();
   const states = [['available', { status: 'available', latest: NEW, current: OLD, size: 98e6, lastCheck: Date.now() }], ['downloading', { status: 'downloading', latest: NEW, current: OLD, size: 98e6, bytes: 41e6, progress: 42, speed: 6.2e6, eta: 9, lastCheck: Date.now() }], ['ready', { status: 'ready', latest: NEW, current: OLD, lastCheck: Date.now() }], ['installing', { status: 'installing', latest: NEW, current: OLD }], ['error', { status: 'error', latest: NEW, current: OLD, error: 'GitHub did not answer' }], ['uptodate', { status: 'uptodate', latest: NEW, current: PV }]];
+  // 2.3.2: a Developer ID signed, notarized copy wears the seal on the card
+  const SG = { name: 'Nauman Munir', team: 'F44TV4P765', ours: true, notarized: true };
   for (const [n, s] of states) {
-    let w;
+    let w; s.signed = SG;
     if (api && api.updateCard) w = await api.updateCard(s);
     else { if (n !== 'downloading') continue; w = new BrowserWindow({ width: 540, height: 200, show: true, frame: false, webPreferences: { contextIsolation: true } }); await w.loadFile(path.join(R, 'update.html')); }
     await sleep(1500); await cap(w, 'update-' + n);

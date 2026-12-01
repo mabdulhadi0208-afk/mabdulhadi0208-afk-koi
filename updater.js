@@ -11,7 +11,7 @@ const ZIP = `Koi-mac-${ARCH}.zip`, DMG = `Koi-mac-${ARCH}.dmg`;
 // 2.3: the running version comes from Koi's package.json (main passes it in); app.getVersion() is Electron's when unpackaged
 const curV = () => (C && typeof C.version === 'function' ? C.version() : C.app.getVersion());
 let C = null, timer = null, cancelled = false, popup = null, snoozedUntil = 0, skipVersion = null, polling = false, misses = 0, lastTag = null, lastCheck = 0, dlProc = null;
-const state = { status: 'idle', latest: null, url: null, size: 0, progress: 0, bytes: 0, speed: 0, eta: 0, error: null, staged: null, isZip: true };
+const state = { status: 'idle', signed: null, latest: null, url: null, size: 0, progress: 0, bytes: 0, speed: 0, eta: 0, error: null, staged: null, isZip: true };
 
 // a quiet look at GitHub every 10 minutes (a HEAD request, no download), plus on launch, on wake and when you
 // open the menu-bar popover; the moment a newer tag shows up the full check runs
@@ -28,6 +28,22 @@ function stagedVersion(appPath) {
 }
 const bundlePath = () => { const p = process.execPath; const i = p.indexOf('.app/Contents/MacOS/'); return i > 0 ? p.slice(0, i + 4) : null; };
 const fmtMB = b => (b / 1048576).toFixed(1) + ' MB';
+// 2.3.2: who signed this copy, for the seal on the update card. `codesign -dv` names the certificate and team, and
+// Gatekeeper's own verdict says whether Apple notarized it. Read once, a few seconds after launch, never on the fan's path.
+// The updater never accepts or refuses an update by its signature (version and size guard the install), so ad-hoc copies
+// update to the Developer ID ones as before.
+const TEAM = 'F44TV4P765';
+function parseSigner(cs, gk) {
+  const t = String(cs || ''), team = (/^TeamIdentifier=(\S+)/m.exec(t) || [])[1];
+  const who = (/^Authority=Developer ID Application: (.+?)(?: \([A-Z0-9]{10}\))?$/m.exec(t) || [])[1];
+  if (!team || team === 'not set' || !who) return null;
+  return { name: who.trim(), team, ours: team === TEAM, notarized: /source=Notarized Developer ID/.test(String(gk || '')) };
+}
+function readSigner() {
+  const b = bundlePath(); if (!b) return Promise.resolve(null);
+  const run = (cmd, args) => new Promise(res => execFile(cmd, args, { timeout: 15000 }, (e, out, err) => res(String(out || '') + '\n' + String(err || ''))));
+  return run('codesign', ['-dv', '--verbose=2', b]).then(cs => /TeamIdentifier=/.test(cs) ? run('spctl', ['-a', '-vv', '-t', 'exec', b]).then(gk => parseSigner(cs, gk)) : null);
+}
 const updDir = () => path.join(C.app.getPath('userData'), 'update');
 const log = (...a) => { try { fs.mkdirSync(C.app.getPath('logs'), { recursive: true }); fs.appendFileSync(path.join(C.app.getPath('logs'), 'koi.log'), `[${new Date().toISOString()}] updater: ${a.join(' ')}\n`); } catch {} };
 // removing a staged ~200 MB app happens off the main thread, so the menu bar never stalls
@@ -165,7 +181,12 @@ const actions = {
 };
 function start(ctx) {
   C = ctx; skipVersion = ctx.settings().skipped || null;
-  try { const f = path.join(ctx.app.getPath('userData'), 'just-updated'); if (fs.existsSync(f)) { fs.rmSync(f); log('updated to', curV()); setTimeout(() => { try { new Notification({ title: `You are on Koi ${curV()}`, body: 'The update went through. Your hotkeys, settings and permissions came along.' }).show(); } catch {} }, 1500); } } catch {}
+  // 2.3.2: Koi is signed with a Developer ID now. The first signed copy is a new identity to macOS, so an Accessibility
+  // grant from an ad-hoc build goes stale once; the notice says so only when macOS really stopped trusting Koi.
+  try { const f = path.join(ctx.app.getPath('userData'), 'just-updated'); if (fs.existsSync(f)) { fs.rmSync(f); log('updated to', curV()); setTimeout(() => { try {
+    let ok = true; try { ok = process.platform !== 'darwin' || require('electron').systemPreferences.isTrustedAccessibilityClient(false); } catch {}
+    new Notification({ title: `You are on Koi ${curV()}`, body: ok ? 'The update went through. Your hotkeys, settings and permissions came along.' : 'The update went through. Koi is signed by its developer now: allow it in Accessibility once more and it sticks from here on.' }).show(); } catch {} }, 1500); } } catch {}
+  if (process.platform === 'darwin' && ctx.app.isPackaged) setTimeout(() => readSigner().then(sg => { state.signed = sg; if (sg) { log('signed by', sg.name, sg.team, sg.notarized ? 'notarized' : 'not notarized'); push(); } }).catch(() => {}), 2500);
   const staged = path.join(updDir(), 'Koi.app');
   if (fs.existsSync(staged)) { const sv = stagedVersion(staged); if (sv && newer(sv, curV())) { state.staged = staged; state.status = 'ready'; state.latest = 'v' + sv; ctx.setBadge(true); } else clearStaged(); }
   setTimeout(() => check(false), 5000);
@@ -174,4 +195,4 @@ function start(ctx) {
 }
 // tests only: paint the card in a given state without touching GitHub
 function _preview(s) { const { current, ...rest } = s || {}; previewCur = current || null; Object.assign(state, rest); showCard(); push(); return popup; }
-module.exports = { start, actions, snapshot: () => (C ? snapshot() : state), _swapScript: swapScript, _newer: newer, _preview };
+module.exports = { start, actions, snapshot: () => (C ? snapshot() : state), _swapScript: swapScript, _newer: newer, _preview, _parseSigner: parseSigner };

@@ -24,3 +24,12 @@ Window switcher (2.1): `native/koi-switch.swift` (built by `native/build.sh` in 
 owns the Cmd+Tab event tap; `switcher.js` owns the logic; `renderer/switcher.html` is the panel. Apple's Cmd+Tab must
 come back whenever the helper is not healthy (`koi-switch --restore`). `npm test` runs the switcher tests with a fake
 helper (`test/fake-switch.js`) that speaks the same JSON-lines protocol.
+
+Signing (2.3.2): with the `CSC_LINK` secret (Developer ID Application, team F44TV4P765) and `CSC_KEY_PASSWORD`, CI signs
+`koi-switch` first in `build/afterPack.js` (hardened runtime, timestamp, identifier `com.koi.switcher.switch`, no
+entitlements), electron-builder signs the rest inside out (`mac.signIgnore` keeps the helper's signature) with
+`build/entitlements.mac.plist` (JIT, unsigned executable memory, Apple Events for Hide and Quit) and notarizes and staples
+each app before the zips; `.github/ci/devid.sh` signs, notarizes and staples the DMGs. A failed notarization fails the
+release. No `CSC_LINK`: the self-signed `KOI_CERT_P12` path, else ad-hoc. The updater never checks signatures (version and
+size guard the install), so ad-hoc copies update to signed ones; the update card's Signed seal reads Koi's own signature.
+

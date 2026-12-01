@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Koi.app itself, signed with the hardened runtime (Developer ID, 2.3.2). Only what Koi really uses:
+     allow-jit and allow-unsigned-executable-memory: Electron's V8 needs them to run JavaScript.
+     automation.apple-events: the fan's Hide and Quit ask System Events and the app itself (osascript), which the
+     hardened runtime blocks without it.
+     No library-validation exception: the key hook (uiohook-napi) is signed by the same team. Accessibility, Input
+     Monitoring and Screen Recording are permissions people grant, not entitlements. -->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+  <true/>
+  <key>com.apple.security.automation.apple-events</key>
+  <true/>
+</dict>
+</plist>

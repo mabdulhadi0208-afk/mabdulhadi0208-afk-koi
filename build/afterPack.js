@@ -1,11 +1,18 @@
 // Signs Koi.app after packing.
 //
-// With KOI_SIGN_IDENTITY set (the SHA-1 of a code-signing identity in the build keychain; CI imports it from the
-// KOI_CERT_P12 secret, see tools/make-signing-cert.sh): sign with that one stable certificate. The designated
-// requirement then names the certificate ("identifier com.koi.switcher and certificate root = H..."), which is the
-// same for every release, so macOS keeps Koi's Accessibility permission across updates.
+// Koi 2.3.2, Developer ID (KOI_DEVID=1, KOI_SIGN_IDENTITY and KOI_KEYCHAIN; CI imports the CSC_LINK secret with
+// .github/ci/devid.sh): only the window switcher helper is signed here, first (inside out), with the Developer ID, the
+// hardened runtime, a secure timestamp and its own stable identifier, com.koi.switcher.switch. It needs no entitlements:
+// its event tap, window list and ScreenCaptureKit are permissions people grant (Accessibility, Input Monitoring, Screen
+// Recording), not entitlements. electron-builder then signs everything else inside out and the app last (mac.signIgnore
+// skips the helper so its identifier stays), and notarizes and staples it. Any failure fails the build: a Developer ID
+// release never falls back to ad-hoc. The designated requirement then names the team (anchor apple generic, leaf
+// subject OU F44TV4P765), which never changes, so macOS keeps Koi's permissions across every update from here on.
 //
-// Without it: ad-hoc sign, so Apple Silicon does not say "damaged". An ad-hoc signature has no certificate, and
+// With KOI_SIGN_IDENTITY alone (the SHA-1 of the self-signed certificate from tools/make-signing-cert.sh, the KOI_CERT_P12
+// secret): sign everything with that one stable certificate, as before 2.3.2.
+//
+// Without either: ad-hoc sign, so Apple Silicon does not say "damaged". An ad-hoc signature has no certificate, and
 // macOS ties an ad-hoc app's Accessibility grant to that exact build, even with the pinned identifier-only
 // requirement below. Every update then leaves a stale grant: System Settings still shows Koi switched on, but
 // macOS no longer trusts it. Koi 2.0.1 detects that and walks people through re-adding Koi.
@@ -22,6 +29,13 @@ exports.default = async function (ctx) {
   if (!fs.existsSync(helper)) throw new Error('koi-switch is missing from ' + helper + ' (run native/build.sh first)');
   fs.chmodSync(helper, 0o755);
   const kc0 = id && process.env.KOI_KEYCHAIN ? ['--keychain', process.env.KOI_KEYCHAIN] : [];
+  if (process.env.KOI_DEVID === '1') {
+    if (!id) throw new Error('KOI_DEVID is set but KOI_SIGN_IDENTITY is empty');
+    run(['--force', '--sign', id, ...kc0, '--identifier', 'com.koi.switcher.switch', '--options', 'runtime', '--timestamp', helper]);
+    run(['--verify', '--strict', helper]);
+    console.log(String(require('child_process').spawnSync('codesign', ['-dv', '--verbose=2', helper]).stderr || 'koi-switch signed with the Developer ID'));
+    return;   // electron-builder signs the rest of Koi.app (inside out), then notarizes and staples it
+  }
   try { run(['--force', '--sign', id || '-', ...kc0, '--identifier', 'com.koi.switcher.switch', helper]); }
   catch (e) { if (!id) throw e; console.log('::warning title=signing::helper: stable certificate failed, ad-hoc'); run(['--force', '--sign', '-', '--identifier', 'com.koi.switcher.switch', helper]); }
   let signed = false;

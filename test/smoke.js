@@ -65,6 +65,9 @@ app.whenReady().then(async () => {
   for (const s of ['available', 'downloading', 'ready', 'error', 'installing']) { const c = T.updateCard({ status: s, latest: 'v2.0.0', current: '1.0.20', size: 9e7, bytes: 3e7, progress: 33 }); await sleep(500); ok(c && !c.isDestroyed(), 'update card paints state ' + s); }
   T.closeCard(); await sleep(400);
   // updater pieces
+  { const PS = updater._parseSigner, cs = 'Authority=Developer ID Application: Nauman Munir (F44TV4P765)\nAuthority=Developer ID Certification Authority\nTimestamp=1 Dec 2026\nTeamIdentifier=F44TV4P765\n', sg = PS(cs, 'accepted\nsource=Notarized Developer ID');
+    ok(sg && sg.name === 'Nauman Munir' && sg.team === 'F44TV4P765' && sg.ours && sg.notarized && !PS(cs, 'rejected').notarized, 'the seal reads a Developer ID signature (and says whether Apple notarized it)');
+    ok(PS('Signature=adhoc\nTeamIdentifier=not set\n', '') === null && PS('', '') === null, 'ad-hoc and unsigned copies get no seal'); }
   ok(updater._newer('v2.0.0', '1.0.20') && !updater._newer('v1.0.20', '2.0.0') && updater._newer('2.0.1', '2.0.0'), 'version compare (2.0.0 beats 1.0.20)');
   const sc = updater._swapScript({ logf: '/tmp/l', cur: '1.0.20', next: '2.0.0', staged: '/x/Koi.app', target: '/Applications/Koi.app', pid: 123, marker: '/tmp/m' });
   ok(/kill -0 \$OLDPID/.test(sc) && /mv "\$APP.old" "\$APP"/.test(sc), 'swap script waits for the old pid and can roll back');

@@ -1,6 +1,6 @@
 {
   "name": "koi",
-  "version": "2.3.1",
+  "version": "2.3.2",
   "description": "Koi: a springy, fluid fan app switcher and Cmd+Tab window switcher for macOS",
   "main": "main.js",
   "author": "Koi",
@@ -57,8 +57,12 @@
       "extendInfo": {
         "LSUIElement": true
       },
-      "identity": null,
-      "hardenedRuntime": false,
+      "hardenedRuntime": true,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.inherit.plist",
+      "signIgnore": [
+        "Contents/MacOS/koi-switch$"
+      ],
       "gatekeeperAssess": false
     },
     "dmg": {

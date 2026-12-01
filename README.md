@@ -13,7 +13,7 @@ bloom around the cursor in a glass fan: point at a wedge or type a letter, scrol
 ## Install
 **Download:** [Apple Silicon (M1 to M4)](https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest/download/Koi-mac-arm64.dmg) · [Intel](https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest/download/Koi-mac-x64.dmg)
 
-Drag Koi to Applications. Koi is ad-hoc signed (not notarized by Apple). If macOS says it is "damaged" or can't be opened, double-click **Fix-Koi-if-damaged.command** in the DMG (or run `xattr -cr /Applications/Koi.app`), then open it.
+Drag Koi to Applications and open it. Since 2.3.2 Koi is signed with a Developer ID and notarized by Apple, so it opens without a warning and macOS keeps its permissions across updates. (Copies before 2.3.2 were ad-hoc signed; if one of those says it is "damaged", double-click **Fix-Koi-if-damaged.command** in the DMG or run `xattr -cr /Applications/Koi.app`.)
 
 ## Hotkeys
 Press **?** in the menu-bar panel for every shortcut. **Backup** in the Hotkeys window exports your settings and app hotkeys to a JSON file and imports them on any Mac.
