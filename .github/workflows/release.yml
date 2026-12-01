@@ -9,34 +9,69 @@ on:
 permissions:
   contents: write
 jobs:
-  mac:
-    runs-on: macos-latest
-    env:
-      KOI_CERT_P12: ${{ secrets.KOI_CERT_P12 }}
+  # A quick Linux check first, so a push that is not a release never waits for (or uses up) a Mac runner.
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      release: ${{ steps.v.outputs.release }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
       - name: Version from package.json
         id: v
         shell: bash
         run: |
           V=$(node -p "require('./package.json').version")
           echo "version=$V" >> "$GITHUB_OUTPUT"
-          if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then echo "release=false" >> "$GITHUB_OUTPUT"; echo "v$V is already released; bump package.json to release"; else echo "release=true" >> "$GITHUB_OUTPUT"; fi
+          if git ls-remote --exit-code --tags origin "refs/tags/v$V" >/dev/null; then echo "release=false" >> "$GITHUB_OUTPUT"; echo "v$V is already released; bump package.json to release"; else echo "release=true" >> "$GITHUB_OUTPUT"; fi
+
+  mac:
+    needs: version
+    if: needs.version.outputs.release == 'true'
+    # GitHub's Apple Silicon runners are often short: with the repository variable USE_SELF_HOSTED=true the job runs on
+    # the owner's own Mac (labels self-hosted, macOS, ARM64, lumen-builder); otherwise on GitHub's macos-latest.
+    runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && fromJSON('["self-hosted","macOS","ARM64","lumen-builder"]') || 'macos-latest' }}
+    timeout-minutes: 60
+    env:
+      KOI_CERT_P12: ${{ secrets.KOI_CERT_P12 }}
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        if: steps.v.outputs.release == 'true'
-        with: { node-version: 20 }
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: package.json
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/electron
+            ~/Library/Caches/electron-builder
+          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package.json') }}
       - run: npm install
-        if: steps.v.outputs.release == 'true'
+      - name: Compiler version (part of the helper build cache key)
+        id: swift
+        run: echo "hash=$(xcrun swiftc --version 2>&1 | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Helper build cache (same source, same compiler)
+        id: native
+        uses: actions/cache@v4
+        with:
+          path: native/bin
+          key: koi-switch-${{ runner.os }}-${{ steps.swift.outputs.hash }}-${{ hashFiles('native/*.swift', 'native/build.sh') }}
       - name: Build the window switcher helper (koi-switch, universal; a compile failure fails the release)
-        if: steps.v.outputs.release == 'true'
         shell: bash
+        env:
+          NATIVE_CACHED: ${{ steps.native.outputs.cache-hit }}
         run: |
           set -euo pipefail
           xcrun swiftc --version
-          bash native/build.sh
+          if [ "$NATIVE_CACHED" = true ] && [ -x native/bin/koi-switch ]; then
+            echo "native/bin/koi-switch restored from the cache (built from this exact source by this compiler)"
+            lipo -info native/bin/koi-switch
+            lipo -info native/bin/koi-switch | grep -q arm64 && lipo -info native/bin/koi-switch | grep -q x86_64 || { echo "::error::koi-switch is not universal"; exit 1; }
+          else
+            bash native/build.sh
+          fi
       - name: Helper self-test (lists windows with no permissions, prints JSON, exits 0)
-        if: steps.v.outputs.release == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -45,12 +80,11 @@ jobs:
           native/bin/koi-switch --perm
           native/bin/koi-switch --restore
       - name: Key hook that only listens to keys (falls back to the stock build if it cannot compile)
-        if: steps.v.outputs.release == 'true'
         run: node build/patch-uiohook.js
       - name: Stable signing certificate (optional; keeps Accessibility across updates)
         # Only if the repo has the KOI_CERT_P12 (base64) and KOI_CERT_PASSWORD secrets, made by tools/make-signing-cert.sh.
         # Nothing is committed: the key lives only in the secret and in a throwaway keychain on this runner.
-        if: steps.v.outputs.release == 'true' && env.KOI_CERT_P12 != ''
+        if: env.KOI_CERT_P12 != ''
         env:
           KOI_CERT_P12: ${{ secrets.KOI_CERT_P12 }}
           KOI_CERT_PASSWORD: ${{ secrets.KOI_CERT_PASSWORD }}
@@ -67,10 +101,8 @@ jobs:
           H=$(security find-identity -p codesigning "$KC" | awk '/\)/{print $2; exit}')
           if [ -n "$H" ]; then echo "KOI_SIGN_IDENTITY=$H" >> "$GITHUB_ENV"; echo "KOI_KEYCHAIN=$KC" >> "$GITHUB_ENV"; echo "stable identity $H"; else echo "::warning title=signing::no identity in KOI_CERT_P12; ad-hoc signing"; fi
           exit 0
-      - run: sed -i.bak "s/__KOI_VERSION__/${{ steps.v.outputs.version }}/" renderer/app.html && rm renderer/app.html.bak
-        if: steps.v.outputs.release == 'true'
+      - run: sed -i.bak "s/__KOI_VERSION__/${{ needs.version.outputs.version }}/" renderer/app.html && rm renderer/app.html.bak
       - name: Build DMGs and zips (retry on flaky hdiutil)
-        if: steps.v.outputs.release == 'true'
         shell: bash
         run: |
           for attempt in 1 2 3; do
@@ -84,11 +116,10 @@ jobs:
           done
           exit 1
       - name: Verify signatures, versions and the files the updater needs
-        if: steps.v.outputs.release == 'true'
         shell: bash
         run: |
           ls -la dist
-          V=${{ steps.v.outputs.version }}
+          V=${{ needs.version.outputs.version }}
           for f in Koi-mac-arm64.zip Koi-mac-x64.zip Koi-mac-arm64.dmg Koi-mac-x64.dmg; do [ -s "dist/$f" ] || { echo "::error::missing dist/$f"; exit 1; }; done
           for a in dist/mac-arm64/Koi.app dist/mac/Koi.app; do
             if [ -d "$a" ]; then echo "== $a"; codesign -dv "$a" 2>&1 | head -8; codesign --verify --deep --strict "$a" || { echo "::error::signature invalid on $a"; exit 1; }
@@ -103,15 +134,18 @@ jobs:
           # the zip must unpack to Koi.app with the right version, exactly like the updater does it
           rm -rf /tmp/kz && mkdir /tmp/kz && ditto -x -k dist/Koi-mac-arm64.zip /tmp/kz && got=$(defaults read /tmp/kz/Koi.app/Contents/Info.plist CFBundleShortVersionString) && [ "$got" = "$V" ] || { echo "::error::zip does not unpack to Koi.app $V"; exit 1; }
       - uses: softprops/action-gh-release@v2
-        if: steps.v.outputs.release == 'true'
         with:
-          tag_name: v${{ steps.v.outputs.version }}
-          name: Koi ${{ steps.v.outputs.version }}
+          tag_name: v${{ needs.version.outputs.version }}
+          name: Koi ${{ needs.version.outputs.version }}
           body_path: RELEASE_NOTES.md
           files: |
             dist/*.dmg
             dist/*.zip
           make_latest: true
       - uses: actions/upload-artifact@v4
-        if: steps.v.outputs.release == 'true'
-        with: { name: koi-dmg, path: dist/*.dmg }
+        with:
+          name: koi-dmg
+          path: dist/*.dmg
+      - name: Take the signing keychain off this Mac (self-hosted runner only)
+        if: always() && runner.environment == 'self-hosted' && env.KOI_KEYCHAIN != ''
+        run: security delete-keychain "$KOI_KEYCHAIN" || true
