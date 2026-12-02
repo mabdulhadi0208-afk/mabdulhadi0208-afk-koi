@@ -7,9 +7,14 @@
 #                              DEVID_SIGN (the identity's SHA-1) and DEVID_KEYCHAIN into $GITHUB_ENV
 #   devid.sh sign FILE         sign FILE (a DMG or a single binary) with that identity: secure timestamp,
 #                              hardened runtime for binaries; extra codesign arguments may follow FILE
-#   devid.sh notarize FILE     send FILE (a .zip, .dmg or .pkg) to Apple's notary service and wait for the verdict;
-#                              anything but Accepted prints Apple's log and fails (APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD,
-#                              APPLE_TEAM_ID; NOTARY_TIMEOUT, default 45m)
+#   devid.sh submit FILE       upload FILE (a .zip, .dmg or .pkg) to Apple's notary service WITHOUT waiting and keep
+#                              the submission id in $RUNNER_TEMP (APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID)
+#   devid.sh wait FILE...      poll every submitted FILE (notarytool info, one short request every 20 s, a dropped
+#                              request is simply tried again) until all are Accepted; anything else prints Apple's log
+#                              and fails. Gives up at NOTARY_DEADLINE (epoch seconds; default 40 minutes from now).
+#                              GitHub's macOS runners lose their network about an hour into a job, so no single
+#                              connection is kept open for the whole wait (as notarytool submit --wait does)
+#   devid.sh notarize FILE     submit FILE, then wait for it
 #   devid.sh staple FILE       staple the notarization ticket to FILE (an .app or a .dmg) and validate it
 #   devid.sh check-app APP     fail unless APP is signed by Developer ID with the hardened runtime and a secure
 #                              timestamp, carries APPLE_TEAM_ID, has a stapled ticket and passes Gatekeeper
@@ -21,6 +26,77 @@ KC="${RUNNER_TEMP:-/tmp}/devid-sign.keychain-db"
 
 need() { for v in "$@"; do if [ -z "${!v:-}" ]; then echo "::error::$v is not set"; exit 1; fi; done; }
 team_of() { codesign -dv --verbose=2 "$1" 2>&1 | sed -n 's/^TeamIdentifier=//p' | head -1; }
+ND="${RUNNER_TEMP:-/tmp}/notary"
+LIMIT="$(cd "$(dirname "$0")" && pwd)/limit.sh"
+# a field of notarytool's JSON answer (plutil on macOS, sed if the answer is not clean JSON)
+field() { plutil -extract "$1" raw -o - "$2" 2>/dev/null || sed -n "s/.*\"$1\" *: *\"\([^\"]*\)\".*/\1/p" "$2" | head -1; }
+notary() { # notary SECONDS SUBCOMMAND ARGS... : one notarytool request with a hard time limit
+  local t=$1; shift
+  local sub=$1; shift
+  bash "$LIMIT" "$t" xcrun notarytool "$sub" "$@" --apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID"
+}
+submit_one() {
+  local f=$1 base id="" rc i
+  base=$(basename "$f")
+  mkdir -p "$ND"
+  for i in 1 2 3; do
+    set +e
+    notary 900 submit "$f" --output-format json > "$ND/$base.submit.json" 2> "$ND/$base.submit.err"
+    rc=$?
+    set -e
+    id=$(field id "$ND/$base.submit.json" || true)
+    if [ "$rc" = 0 ] && [ -n "$id" ]; then break; fi
+    id=""
+    echo "::warning::upload of $base to the notary service failed (attempt $i, exit $rc): $(tail -1 "$ND/$base.submit.err" 2>/dev/null)"
+    sleep 20
+  done
+  [ -n "$id" ] || { echo "::error::could not send $base to Apple's notary service"; exit 1; }
+  echo "$id" > "$ND/$base.id"
+  date +%s > "$ND/$base.t0"
+  echo "$base sent to Apple's notary service: submission $id"
+}
+wait_all() {
+  local deadline=${NOTARY_DEADLINE:-$(( $(date +%s) + 2400 ))}
+  local pending=("$@") next f base id st rc now last=0
+  for f in "$@"; do [ -s "$ND/$(basename "$f").id" ] || { echo "::error::$(basename "$f") was never submitted"; exit 1; }; done
+  echo "waiting for Apple's notary service: $(for f in "$@"; do basename "$f"; done | tr '\n' ' ')(until $(date -r "$deadline" '+%H:%M:%S' 2>/dev/null || echo "$deadline"))"
+  while [ ${#pending[@]} -gt 0 ]; do
+    next=()
+    for f in "${pending[@]}"; do
+      base=$(basename "$f"); id=$(cat "$ND/$base.id")
+      set +e
+      notary 60 info "$id" --output-format json > "$ND/$base.info.json" 2> "$ND/$base.info.err"
+      rc=$?
+      set -e
+      st=$(field status "$ND/$base.info.json" || true)
+      case "$st" in
+        Accepted)
+          echo "$base: Accepted after $(( $(date +%s) - $(cat "$ND/$base.t0") )) s (submission $id)" ;;
+        "In Progress"|"")
+          [ "$rc" = 0 ] || echo "  $base: status request failed (exit $rc), trying again: $(tail -1 "$ND/$base.info.err" 2>/dev/null)"
+          next+=("$f") ;;
+        *)
+          echo "::group::Apple's notary log for $base ($id)"
+          notary 120 log "$id" || true
+          echo "::endgroup::"
+          echo "::error::notarization of $base was not accepted ($st, submission $id)"
+          exit 1 ;;
+      esac
+    done
+    pending=(${next[@]+"${next[@]}"})
+    [ ${#pending[@]} -gt 0 ] || break
+    now=$(date +%s)
+    if [ "$now" -ge "$deadline" ]; then
+      for f in "${pending[@]}"; do echo "::error::$(basename "$f") still not notarized at the deadline (submission $(cat "$ND/$(basename "$f").id")); run the job again"; done
+      exit 1
+    fi
+    if [ $(( now - last )) -ge 300 ]; then
+      echo "still in progress: $(for f in "${pending[@]}"; do printf '%s (%s s) ' "$(basename "$f")" $(( now - $(cat "$ND/$(basename "$f").t0") )); done)"
+      last=$now
+    fi
+    sleep 20
+  done
+}
 
 case "$cmd" in
   keychain)
@@ -54,24 +130,19 @@ case "$cmd" in
     codesign --force --timestamp --sign "$DEVID_SIGN" --keychain "$DEVID_KEYCHAIN" "$@" "$f"
     codesign --verify --strict --verbose=2 "$f"
     ;;
+  submit)
+    need APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+    submit_one "$1"
+    ;;
+  wait)
+    need APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+    [ $# -gt 0 ] || { echo "usage: devid.sh wait FILE..."; exit 2; }
+    wait_all "$@"
+    ;;
   notarize)
     need APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
-    f=$1
-    out="${RUNNER_TEMP:-/tmp}/notary-$(basename "$f").json"
-    echo "sending $(basename "$f") to Apple's notary service (waits up to ${NOTARY_TIMEOUT:-140m})"
-    set +e
-    xcrun notarytool submit "$f" --apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID" \
-      --wait --timeout "${NOTARY_TIMEOUT:-140m}" --output-format json > "$out"
-    rc=$?
-    set -e
-    id=$(plutil -extract id raw -o - "$out" 2>/dev/null || sed -n 's/.*"id" *: *"\([^"]*\)".*/\1/p' "$out" | head -1)
-    st=$(plutil -extract status raw -o - "$out" 2>/dev/null || sed -n 's/.*"status" *: *"\([^"]*\)".*/\1/p' "$out" | head -1)
-    echo "notary submission ${id:-?}: ${st:-no answer} (exit $rc)"
-    if [ "$rc" != 0 ] || [ "$st" != "Accepted" ]; then
-      if [ -n "$id" ]; then xcrun notarytool log "$id" --apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID" || true; fi
-      echo "::error::notarization of $(basename "$f") was not accepted (${st:-no answer})"
-      exit 1
-    fi
+    submit_one "$1"
+    wait_all "$1"
     ;;
   staple)
     f=$1
@@ -122,5 +193,5 @@ case "$cmd" in
     rm -f "${RUNNER_TEMP:-/tmp}/devid.p12"
     ;;
   *)
-    echo "usage: devid.sh keychain|sign FILE|notarize FILE|staple FILE|check-app APP|check-dmg DMG|cleanup"; exit 2 ;;
+    echo "usage: devid.sh keychain|sign FILE|submit FILE|wait FILE...|notarize FILE|staple FILE|check-app APP|check-dmg DMG|cleanup"; exit 2 ;;
 esac

@@ -5,7 +5,7 @@
 // hardened runtime, a secure timestamp and its own stable identifier, com.koi.switcher.switch. It needs no entitlements:
 // its event tap, window list and ScreenCaptureKit are permissions people grant (Accessibility, Input Monitoring, Screen
 // Recording), not entitlements. electron-builder then signs everything else inside out and the app last (mac.signIgnore
-// skips the helper so its identifier stays), and notarizes and staples it. Any failure fails the build: a Developer ID
+// skips the helper so its identifier stays); CI then notarizes and staples it (.github/ci/devid.sh). Any failure fails the build: a Developer ID
 // release never falls back to ad-hoc. The designated requirement then names the team (anchor apple generic, leaf
 // subject OU F44TV4P765), which never changes, so macOS keeps Koi's permissions across every update from here on.
 //
@@ -34,7 +34,7 @@ exports.default = async function (ctx) {
     run(['--force', '--sign', id, ...kc0, '--identifier', 'com.koi.switcher.switch', '--options', 'runtime', '--timestamp', helper]);
     run(['--verify', '--strict', helper]);
     console.log(String(require('child_process').spawnSync('codesign', ['-dv', '--verbose=2', helper]).stderr || 'koi-switch signed with the Developer ID'));
-    return;   // electron-builder signs the rest of Koi.app (inside out), then notarizes and staples it
+    return;   // electron-builder signs the rest of Koi.app (inside out); CI notarizes and staples it
   }
   try { run(['--force', '--sign', id || '-', ...kc0, '--identifier', 'com.koi.switcher.switch', helper]); }
   catch (e) { if (!id) throw e; console.log('::warning title=signing::helper: stable certificate failed, ad-hoc'); run(['--force', '--sign', '-', '--identifier', 'com.koi.switcher.switch', helper]); }
