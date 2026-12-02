@@ -30,8 +30,13 @@ Signing (2.3.2): with the `CSC_LINK` secret (Developer ID Application, team F44T
 entitlements), electron-builder signs the rest inside out (`mac.signIgnore` keeps the helper's signature) with
 `build/entitlements.mac.plist` (JIT, unsigned executable memory, Apple Events for Hide and Quit); its own notarization is
 off. CI builds each arch in its own macOS job (`timeout-minutes: 55`; GitHub's macOS runners lose their network about an
-hour in): `.github/ci/devid.sh submit` sends the app (as a zip) and the signed DMG to Apple together, `devid.sh wait`
-polls both with short requests every 20 s, then both are stapled and the updater zip is made from the stapled app. A
-Linux job publishes both arches (zips first, then DMGs). A failed notarization fails the release. No `CSC_LINK`: the self-signed `KOI_CERT_P12` path, else ad-hoc. The updater never checks signatures (version and
+hour in, so no macOS job may run past about 50 minutes): `.github/ci/devid.sh submit` sends the app (as a zip) and the
+signed DMG to Apple together, the job uploads `koi-pending-<arch>` (signed app zip, DMG, submission ids), and
+`devid.sh wait` polls both with short requests every 20 s until 47 minutes in (exit 75 = still in progress). If Apple is
+slower, the job still ends green and up to three `notary-wait` stages (`.github/workflows/notary-wait.yml`, each on a
+fresh runner, no signing identity needed) keep waiting for the SAME submissions; re-running a failed stage resumes the
+wait. Whoever sees Accepted runs `.github/ci/finish.sh` (staple, check-app/check-dmg, helper `--selftest`/`--restore`,
+version, updater zip made from the stapled app) and uploads `koi-mac-<arch>`. A Linux job publishes once both arches
+exist (zips first, then DMGs). A rejection, or no answer after the last stage, fails the release with Apple's log. No `CSC_LINK`: the self-signed `KOI_CERT_P12` path, else ad-hoc. The updater never checks signatures (version and
 size guard the install), so ad-hoc copies update to signed ones; the update card's Signed seal reads Koi's own signature.
 

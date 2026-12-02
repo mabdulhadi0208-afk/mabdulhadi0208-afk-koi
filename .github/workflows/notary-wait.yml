@@ -1,0 +1,120 @@
+name: Wait for Apple's notary (one stage)
+# Called by release.yml (notary-wait-1, -2, -3) after the mac jobs. GitHub's macOS runners lose their network about an
+# hour into a job, so when Apple takes longer than one job the mac job leaves koi-pending-<arch> (the signed app as a
+# ditto zip, the signed DMG and the two notary submission ids) and ends green. Each stage waits up to about 47 more
+# minutes for those SAME submissions on a fresh runner, then staples, checks and zips exactly like the mac job
+# (.github/ci/finish.sh) and uploads koi-mac-<arch> for the publish job. No signing identity is needed here: stapling,
+# the checks and `notarytool info` only need the APPLE_* secrets. Re-running a failed stage resumes the same wait.
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      stage:
+        type: number
+        required: true
+      last:
+        description: the last stage fails if Apple still has not answered
+        type: boolean
+        required: true
+jobs:
+  # Which arches are still waiting: koi-pending-<arch> in this run, but no koi-mac-<arch> yet.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      arches: ${{ steps.p.outputs.arches }}
+    steps:
+      - name: List this run's artifacts
+        id: p
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          names=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" --paginate --jq '.artifacts[] | select(.expired | not) | .name')
+          echo "artifacts of this run:"; echo "$names" | sed 's/^/  /'
+          list=""
+          for a in arm64 x64; do
+            if grep -qx "koi-pending-$a" <<<"$names" && ! grep -qx "koi-mac-$a" <<<"$names"; then list="$list\"$a\","; fi
+          done
+          echo "arches=[${list%,}]" >> "$GITHUB_OUTPUT"
+          echo "stage ${{ inputs.stage }} waits for: [${list%,}]"
+
+  wait:
+    needs: plan
+    if: needs.plan.outputs.arches != '[]' && needs.plan.outputs.arches != ''
+    name: wait ${{ inputs.stage }} (${{ matrix.arch }})
+    runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && fromJSON('["self-hosted","macOS","ARM64","lumen-builder"]') || 'macos-latest' }}
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(needs.plan.outputs.arches) }}
+    env:
+      ARCH: ${{ matrix.arch }}
+      SIGN_MODE: devid
+    steps:
+      - name: Start the clock (every notary wait must end before GitHub's runner drops its network)
+        shell: bash
+        run: echo "NOTARY_DEADLINE=$(( $(date +%s) + 47 * 60 ))" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: koi-pending-${{ matrix.arch }}
+          path: pending
+      - name: Restore the submission ids and unpack the signed app
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat pending/submissions.txt
+          mkdir -p "$RUNNER_TEMP/notary" && cp pending/notary/* "$RUNNER_TEMP/notary/"
+          [ -s "pending/Koi-$ARCH-app.zip" ] && [ -s "pending/Koi-mac-$ARCH.dmg" ] || { echo "::error::koi-pending-$ARCH is incomplete"; exit 1; }
+          rm -rf work && mkdir work && ditto -x -k "pending/Koi-$ARCH-app.zip" work
+          [ -d work/Koi.app ] || { echo "::error::koi-pending-$ARCH holds no Koi.app"; exit 1; }
+          codesign --verify --deep --strict work/Koi.app
+      - name: Wait for Apple's verdict on the same submissions (short status requests every 20 seconds)
+        id: wait
+        shell: bash
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          LAST: ${{ inputs.last }}
+        run: |
+          set +e
+          bash .github/ci/devid.sh wait "pending/Koi-$ARCH-app.zip" "pending/Koi-mac-$ARCH.dmg"
+          rc=$?
+          set -e
+          if [ "$rc" = 0 ]; then echo "done=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          [ "$rc" = 75 ] || exit "$rc"
+          echo "done=false" >> "$GITHUB_OUTPUT"
+          if [ "$LAST" = true ]; then
+            # what Apple says about each submission right now (devid.sh already printed the ids)
+            for id in $(awk '{print $3}' pending/submissions.txt); do
+              echo "::group::notarytool info $id"
+              bash .github/ci/limit.sh 60 xcrun notarytool info "$id" --apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID" || true
+              echo "::endgroup::"
+            done
+            echo "::error title=$ARCH not notarized::Apple's notary still has not answered after the last wait stage (submissions in pending/submissions.txt above). Re-run this failed job to keep waiting for the same submissions."
+            exit 1
+          fi
+          echo "::notice title=$ARCH notarization still in progress::stage ${{ inputs.stage }} ran out of time; the next stage keeps waiting for the same submissions"
+      - name: Staple, zip and verify (signature, team, ticket, Gatekeeper, version, helper, zip and DMG)
+        if: steps.wait.outputs.done == 'true'
+        shell: bash
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: bash .github/ci/finish.sh "$ARCH" work/Koi.app "pending/Koi-mac-$ARCH.dmg" "${{ inputs.version }}"
+      - name: Hand the zip and the DMG to the publish job
+        if: steps.wait.outputs.done == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: koi-mac-${{ matrix.arch }}
+          path: |
+            dist/Koi-mac-${{ matrix.arch }}.zip
+            dist/Koi-mac-${{ matrix.arch }}.dmg
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14

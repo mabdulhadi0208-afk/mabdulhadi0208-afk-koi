@@ -11,7 +11,9 @@
 #                              the submission id in $RUNNER_TEMP (APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID)
 #   devid.sh wait FILE...      poll every submitted FILE (notarytool info, one short request every 20 s, a dropped
 #                              request is simply tried again) until all are Accepted; anything else prints Apple's log
-#                              and fails. Gives up at NOTARY_DEADLINE (epoch seconds; default 40 minutes from now).
+#                              and fails (exit 1). At NOTARY_DEADLINE (epoch seconds; default 40 minutes from now)
+#                              it stops and exits 75 (still in progress): the ids stay in $RUNNER_TEMP/notary, so a
+#                              later job that restores that folder can wait for the SAME submissions
 #                              GitHub's macOS runners lose their network about an hour into a job, so no single
 #                              connection is kept open for the whole wait (as notarytool submit --wait does)
 #   devid.sh notarize FILE     submit FILE, then wait for it
@@ -35,6 +37,8 @@ notary() { # notary SECONDS SUBCOMMAND ARGS... : one notarytool request with a h
   local sub=$1; shift
   bash "$LIMIT" "$t" xcrun notarytool "$sub" "$@" --apple-id "$APPLE_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID"
 }
+# seconds since FILE was submitted (0 if that is unknown)
+age() { local t0; t0=$(cat "$ND/$(basename "$1").t0" 2>/dev/null || true); echo $(( $(date +%s) - ${t0:-$(date +%s)} )); }
 submit_one() {
   local f=$1 base id="" rc i
   base=$(basename "$f")
@@ -71,7 +75,7 @@ wait_all() {
       st=$(field status "$ND/$base.info.json" || true)
       case "$st" in
         Accepted)
-          echo "$base: Accepted after $(( $(date +%s) - $(cat "$ND/$base.t0") )) s (submission $id)" ;;
+          echo "$base: Accepted after $(age "$f") s (submission $id)" ;;
         "In Progress"|"")
           [ "$rc" = 0 ] || echo "  $base: status request failed (exit $rc), trying again: $(tail -1 "$ND/$base.info.err" 2>/dev/null)"
           next+=("$f") ;;
@@ -87,11 +91,12 @@ wait_all() {
     [ ${#pending[@]} -gt 0 ] || break
     now=$(date +%s)
     if [ "$now" -ge "$deadline" ]; then
-      for f in "${pending[@]}"; do echo "::error::$(basename "$f") still not notarized at the deadline (submission $(cat "$ND/$(basename "$f").id")); run the job again"; done
-      exit 1
+      # exit 75 = still in progress (not a rejection): the caller keeps the submissions and waits again later
+      for f in "${pending[@]}"; do echo "$(basename "$f") still in progress at the deadline after $(age "$f") s (submission $(cat "$ND/$(basename "$f").id"))"; done
+      exit 75
     fi
     if [ $(( now - last )) -ge 300 ]; then
-      echo "still in progress: $(for f in "${pending[@]}"; do printf '%s (%s s) ' "$(basename "$f")" $(( now - $(cat "$ND/$(basename "$f").t0") )); done)"
+      echo "still in progress: $(for f in "${pending[@]}"; do printf '%s (%s s) ' "$(basename "$f")" "$(age "$f")"; done)"
       last=$now
     fi
     sleep 20

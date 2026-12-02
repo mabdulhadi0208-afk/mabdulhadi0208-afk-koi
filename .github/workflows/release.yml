@@ -10,14 +10,20 @@ name: Build and release Koi
 # certificate if it exists, otherwise ad-hoc, exactly as before.
 # Layout: each arch is built, signed, notarized and packaged in its own macOS job (matrix), and a short Linux job
 # publishes both. GitHub's macOS runners lose their network about an hour into a job, so every macOS job must finish
-# within about 50 minutes: the app and the DMG of an arch go to Apple's notary together (no --wait), and devid.sh polls
-# both with short requests every 20 s, so the job waits for Apple once, not twice, and never holds one long connection.
+# within about 50 minutes (timeout-minutes: 55): the app and the DMG of an arch go to Apple's notary together (no
+# --wait), and devid.sh polls both with short requests every 20 s until 47 minutes into the job. Notarization is
+# resumable: the mac job first uploads koi-pending-<arch> (the signed app, the signed DMG and the submission ids); if
+# Apple has not answered by the deadline the job still ends green, and up to three notary-wait stages
+# (.github/workflows/notary-wait.yml) wait for the SAME submissions on fresh runners, then staple, check and zip
+# (.github/ci/finish.sh). An arch is finished once koi-mac-<arch> exists; publish needs both.
 on:
   push:
     branches: [main]
   workflow_dispatch:
 permissions:
   contents: write
+  # the notary wait stages list this run's artifacts to see which arches are still waiting for Apple
+  actions: read
 # One run at a time per branch: a second push while a release is building waits, then sees the new tag and skips,
 # instead of building and publishing the same version twice. A running release is never cancelled.
 concurrency:
@@ -221,59 +227,52 @@ jobs:
             bash .github/ci/devid.sh sign "dist/Koi-mac-$ARCH.dmg"
             bash .github/ci/devid.sh submit "dist/Koi-mac-$ARCH.dmg"
           fi
-      - name: Wait for Apple's verdict on the app and the DMG (both at once, short status requests every 20 seconds)
+      - name: Keep the signed app, the DMG and the submission ids (a later job waits for them if Apple is slow)
         if: env.SIGN_MODE == 'devid'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf pending && mkdir -p pending/notary
+          # the app zip that went to Apple (ditto -c -k --sequesterRsrc --keepParent, so every signature survives)
+          cp "$RUNNER_TEMP/notary-in/Koi-$ARCH-app.zip" "dist/Koi-mac-$ARCH.dmg" pending/
+          cp "$RUNNER_TEMP"/notary/*.id "$RUNNER_TEMP"/notary/*.t0 pending/notary/
+          { echo "app Koi-$ARCH-app.zip $(cat "$RUNNER_TEMP/notary/Koi-$ARCH-app.zip.id")"; echo "dmg Koi-mac-$ARCH.dmg $(cat "$RUNNER_TEMP/notary/Koi-mac-$ARCH.dmg.id")"; } > pending/submissions.txt
+          cat pending/submissions.txt; ls -la pending pending/notary
+      - name: Upload them as koi-pending-${{ matrix.arch }}
+        if: env.SIGN_MODE == 'devid'
+        uses: actions/upload-artifact@v4
+        with:
+          name: koi-pending-${{ matrix.arch }}
+          path: pending/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 5
+      - name: Wait for Apple's verdict on the app and the DMG (both at once, short status requests every 20 seconds)
+        # Accepted: finish here. Still in progress at the deadline: this job ends green with done=false and the
+        # notary-wait stages below keep waiting for the same submissions. Rejected: fails with Apple's log.
+        if: env.SIGN_MODE == 'devid'
+        id: wait
         shell: bash
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          set -euo pipefail
+          set +e
           bash .github/ci/devid.sh wait "$RUNNER_TEMP/notary-in/Koi-$ARCH-app.zip" "dist/Koi-mac-$ARCH.dmg"
-      - name: Staple the app and the DMG, and check signature, team, runtime, ticket and Gatekeeper
-        if: env.SIGN_MODE == 'devid'
+          rc=$?
+          set -e
+          if [ "$rc" = 0 ]; then echo "done=true" >> "$GITHUB_OUTPUT"
+          elif [ "$rc" = 75 ]; then echo "done=false" >> "$GITHUB_OUTPUT"; echo "::notice title=$ARCH notarization still in progress::Apple has not answered yet; the notary-wait job picks up the same submissions"
+          else exit "$rc"; fi
+      - name: Staple, zip and verify (signature, team, ticket, Gatekeeper, version, helper, zip and DMG)
+        if: env.SIGN_MODE != 'devid' || steps.wait.outputs.done == 'true'
         shell: bash
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          set -euo pipefail
-          bash .github/ci/devid.sh staple "$APP"
-          bash .github/ci/devid.sh check-app "$APP"
-          bash .github/ci/devid.sh staple "dist/Koi-mac-$ARCH.dmg"
-          bash .github/ci/devid.sh check-dmg "dist/Koi-mac-$ARCH.dmg"
-      - name: Zip the app (what the updater downloads; made from the stapled app, so the ticket travels with every update)
-        shell: bash
-        run: |
-          set -euo pipefail
-          ditto -c -k --sequesterRsrc --keepParent "$APP" "dist/Koi-mac-$ARCH.zip"
-          ls -la dist/*.zip dist/*.dmg
-      - name: Verify signature, version, helper, zip and DMG
-        shell: bash
-        run: |
-          ls -la dist
-          V=${{ needs.version.outputs.version }}
-          for f in "Koi-mac-$ARCH.zip" "Koi-mac-$ARCH.dmg"; do [ -s "dist/$f" ] || { echo "::error::missing dist/$f"; exit 1; }; done
-          a="$APP"
-          echo "== $a"; codesign -dv "$a" 2>&1 | head -8; codesign --verify --deep --strict "$a" || { echo "::error::signature invalid on $a"; exit 1; }
-          got=$(defaults read "$PWD/$a/Contents/Info.plist" CFBundleShortVersionString); [ "$got" = "$V" ] || { echo "::error::$a is $got, expected $V"; exit 1; }
-          # the window switcher helper ships inside the app, executable, signed and runnable
-          h="$a/Contents/MacOS/koi-switch"; [ -x "$h" ] || { echo "::error::$h missing or not executable"; exit 1; }
-          codesign --verify --strict "$h" || { echo "::error::$h is not signed"; exit 1; }
-          "$h" --selftest >/dev/null || { echo "::error::$h --selftest failed"; exit 1; }
-          # Apple's Cmd+Tab must always be restorable by the signed helper
-          "$h" --restore >/dev/null || { echo "::error::$h --restore failed"; exit 1; }
-          # the zip must unpack to Koi.app with the right version, exactly like the updater does it
-          KZ="$RUNNER_TEMP/kz"; rm -rf "$KZ" && mkdir "$KZ" && ditto -x -k "dist/Koi-mac-$ARCH.zip" "$KZ" && got=$(defaults read "$KZ/Koi.app/Contents/Info.plist" CFBundleShortVersionString) && [ "$got" = "$V" ] || { echo "::error::zip does not unpack to Koi.app $V"; exit 1; }
-          if [ "${SIGN_MODE:-}" = devid ]; then xcrun stapler validate "$KZ/Koi.app" || { echo "::error::the app in the zip carries no ticket"; exit 1; }; fi
-          # the DMG holds a signed Koi.app of this version
-          f="Koi-mac-$ARCH.dmg"
-          M=$(mktemp -d); hdiutil attach -nobrowse -quiet -readonly -mountpoint "$M" "dist/$f" || { echo "::error::$f does not mount"; exit 1; }
-          got=$(defaults read "$M/Koi.app/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null)
-          codesign --verify --deep --strict "$M/Koi.app"; sig=$?
-          hdiutil detach -quiet "$M" || hdiutil detach -force "$M" || true
-          [ "$got" = "$V" ] && [ "$sig" = 0 ] && echo "$f holds a signed Koi.app $V" || { echo "::error::$f holds Koi.app '$got' (signature check $sig), expected a signed $V"; exit 1; }
+        run: bash .github/ci/finish.sh "$ARCH" "$APP" "dist/Koi-mac-$ARCH.dmg" "${{ needs.version.outputs.version }}"
       - name: Hand the zip and the DMG to the publish job
+        if: env.SIGN_MODE != 'devid' || steps.wait.outputs.done == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: koi-mac-${{ matrix.arch }}
@@ -281,6 +280,7 @@ jobs:
             dist/Koi-mac-${{ matrix.arch }}.zip
             dist/Koi-mac-${{ matrix.arch }}.dmg
           if-no-files-found: error
+          overwrite: true
           retention-days: 14
       - name: Take the signing keychain off this Mac (self-hosted runner only)
         if: always() && runner.environment == 'self-hosted' && env.KOI_KEYCHAIN != ''
@@ -289,25 +289,60 @@ jobs:
         if: always() && env.HAS_DEVID == 'true'
         run: bash .github/ci/devid.sh cleanup
 
-  # Both arches passed: publish them together, zips first (what the updater downloads), then the DMGs, as before.
-  publish:
+  # Apple was slower than one job: wait again for the SAME submissions on fresh runners (each stage under 55 minutes).
+  # Each stage first lists this run's artifacts and only waits for the arches with koi-pending-<arch> and no
+  # koi-mac-<arch>; when every arch is finished the stage does nothing. The last stage fails if Apple still has not answered.
+  notary-wait-1:
     needs: [version, mac]
-    if: needs.version.outputs.release == 'true'
+    if: ${{ !cancelled() && needs.version.outputs.release == 'true' }}
+    uses: ./.github/workflows/notary-wait.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      stage: 1
+      last: false
+    secrets: inherit
+
+  notary-wait-2:
+    needs: [version, notary-wait-1]
+    if: ${{ !cancelled() && needs.version.outputs.release == 'true' }}
+    uses: ./.github/workflows/notary-wait.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      stage: 2
+      last: false
+    secrets: inherit
+
+  notary-wait-3:
+    needs: [version, notary-wait-2]
+    if: ${{ !cancelled() && needs.version.outputs.release == 'true' }}
+    uses: ./.github/workflows/notary-wait.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      stage: 3
+      last: true
+    secrets: inherit
+
+  # Both arches finished (in the mac job or a wait stage): publish them together, zips first (what the updater
+  # downloads), then the DMGs, as before. Runs after skipped or failed stages too, and fails if an arch is missing.
+  publish:
+    needs: [version, mac, notary-wait-1, notary-wait-2, notary-wait-3]
+    if: ${{ !cancelled() && needs.version.outputs.release == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           pattern: koi-mac-*
           path: dist
           merge-multiple: true
-      - name: Every file of the release is here
+      - name: Every file of the release is here (both arches finished, signed and checked)
         shell: bash
         run: |
           set -euo pipefail
-          ls -la dist
-          for f in Koi-mac-arm64.zip Koi-mac-x64.zip Koi-mac-arm64.dmg Koi-mac-x64.dmg; do [ -s "dist/$f" ] || { echo "::error::missing dist/$f"; exit 1; }; done
+          mkdir -p dist; ls -la dist
+          for f in Koi-mac-arm64.zip Koi-mac-x64.zip Koi-mac-arm64.dmg Koi-mac-x64.dmg; do [ -s "dist/$f" ] || { echo "::error::missing dist/$f (that arch did not finish; nothing is published)"; exit 1; }; done
       - name: Publish the zips
         uses: softprops/action-gh-release@v2
         with:
