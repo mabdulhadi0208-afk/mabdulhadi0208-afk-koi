@@ -1,3 +1,11 @@
+## Koi 2.4.0: live screens
+
+- **Live interface updates.** Koi's screens now update on their own within minutes, with no download, no restart and no permission to grant again.
+- **Never mid-flick.** A new interface waits while the fan, the switcher or a hotkey recording is open, and swaps in quietly once you are done.
+- **Checked, with a way back.** Each one is verified before it runs and falls back by itself if it misbehaves. About shows which one you are on, with Use the built-in interface. Koi only asks GitHub for new screens and sends nothing about you.
+
+**Download:** [Apple Silicon](https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest/download/Koi-mac-arm64.dmg) · [Intel](https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest/download/Koi-mac-x64.dmg). Already on Koi? It updates itself.
+
 ## Koi 2.3.2: signed and notarized
 
 - **Signed and notarized.** Koi is now signed and notarized by its developer, so macOS opens it without warnings and permissions stay granted across updates.

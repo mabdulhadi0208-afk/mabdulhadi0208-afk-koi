@@ -148,6 +148,9 @@ button.tg{border:0;padding:0;margin:0;cursor:default;outline:none;-webkit-appear
 <script src="spring.js"></script><script src="uisound.js"></script>
 <script>
 const api=window.koiAPI;let st={main:'',hk:[],apps:[]},rec=null,pane='';
+// 2.4: what main asks before it reloads this window onto a new interface (live updates): input, a recording, the pane
+let lastIn=performance.now();['pointerdown','pointermove','keydown','wheel'].forEach(t=>addEventListener(t,()=>{lastIn=performance.now()},{capture:true,passive:true}));
+window.__liveState=()=>{const a=document.activeElement;return {idle:Math.round(performance.now()-lastIn),busy:!!rec||!!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.value),route:{pane}}};
 const qs=new URLSearchParams(location.search);if(qs.get('theme')==='light')document.documentElement.classList.remove('dark');
 const $=id=>document.getElementById(id);
 $('navlogo').innerHTML=KoiMark(24);$('ver').textContent=qs.get('v')||'';

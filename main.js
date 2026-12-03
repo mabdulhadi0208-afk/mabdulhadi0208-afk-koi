@@ -6,9 +6,28 @@ const {app,BrowserWindow,Tray,globalShortcut,screen,ipcMain,nativeImage,Notifica
 const path=require('path'),fs=require('fs'),fsp=fs.promises,os=require('os'),crypto=require('crypto'),{pathToFileURL}=require('url'),{execFile}=require('child_process');
 const updater=require('./updater');
 const {Switcher}=require('./switcher');
+const LiveUI=require('./liveui'),UIAPI=require('./uiapi');
 // 2.3: Koi's own version comes from package.json. app.getVersion() is Electron's (33.x) whenever Koi runs unpackaged.
 const VERSION=(()=>{try{return String(require('./package.json').version)}catch(e){return app.getVersion()}})();
 
+// ---------- 2.4: live interface updates (liveui.js, uiapi.js) ----------
+// Every window's page (renderer/ and the fan's sounds) can arrive between releases as a verified bundle from the rolling
+// `ui-live` prerelease; main.js, the preload, the updater, the switcher logic and koi-switch only change with a signed
+// release. Asked 5 s after the fan first loads, every 10 minutes (an unref'd timer, like the updater's), and when the
+// menu-bar panel, Hotkeys or About is opened or focused (at most once per 2 minutes); never while the fan opens.
+// Apply rule: closed windows open on the new interface. The fan, the switcher and the panel reload while hidden (never
+// while open, nor within 3 s of a toggle); Hotkeys and About reload quietly when hidden, or after 60 s without input,
+// never while a hotkey is being recorded, and Hotkeys comes back on the same pane. The film, the permission cards and
+// the update card keep what they show and take the new interface on their next open. No network in tests or dev runs:
+// only an unpackaged build reads KOI_LIVEUI_BASE (a fake server).
+const LIVE_TESTABLE=!app.isPackaged;
+const LIVE_BASE=LIVE_TESTABLE?(process.env.KOI_LIVEUI_BASE||''):'';
+const LIVE_IDLE=(LIVE_TESTABLE&&+process.env.KOI_LIVEUI_IDLE_MS)||60000,LIVE_POLL=(LIVE_TESTABLE&&+process.env.KOI_LIVEUI_POLL_MS)||15000;
+let liveStarted=false,liveT=null,fanAt=0;   // fanAt: the fan last opened or closed
+const Live=LiveUI.create({app,appVersion:String(require('./package.json').version),repo:UIAPI.REPO,bundled:__dirname,uiDir:'renderer',uiApi:UIAPI.UI_API,livePaths:UIAPI.LIVE_PATHS,exclude:UIAPI.EXCLUDE,required:UIAPI.REQUIRED,
+  log:(...a)=>console.error(...a),network:LIVE_BASE?true:(app.isPackaged&&!process.env.KOI_TEST),base:LIVE_BASE||undefined,
+  onReady:()=>liveApply('a new interface arrived'),onBad:()=>liveSweep('the live interface misbehaved',true)}).init();
+const loadUI=(w,f,o)=>Live.load(w,f,o);
 let tray=null,overlay=null,tour=null,settingsWin=null,aboutWin=null,popWin=null,popShown=false,lastPopHide=0,trayFrames=[],trayTimer=null,shown=false,lastToggle=0,hideT=null;
 const DEF={theme:'dark',size:1,speed:1.3,sound:false,shortcut:'Alt+Space',hotkeys:[],tourSeen:false,newSeen:'',usage:{},autoDownload:true,updateCard:true,skipped:null,
   uiSounds:true,switcher:true,switchReplace:true,switchScope:'all',switchMinimized:true,swScreenAsked:false};
@@ -129,8 +148,9 @@ function makeOverlay(){
       backgroundThrottling:false}});
   overlay.setAlwaysOnTop(true,'screen-saver');
   overlay.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true});
-  overlay.loadFile(path.join(__dirname,'renderer','app.html'),{query:{mode:'overlay'}});
-  overlay.webContents.once('did-finish-load',()=>{sentSig='';overlay.webContents.send('koi:settings',pub());pushIfChanged()});
+  loadUI(overlay,'app.html',{query:{mode:'overlay'}});
+  // every load (the first, and a reload onto a new interface): settings and the app list again
+  overlay.webContents.on('did-finish-load',()=>{sentSig='';overlay.webContents.send('koi:settings',pub());pushIfChanged();if(!liveStarted){liveStarted=true;Live.start()}});
   overlay.on('blur',()=>{if(shown)hideOverlay()});
   overlay.on('closed',()=>{overlay=null;shown=false});
 }
@@ -141,17 +161,17 @@ function showOverlay(){
   const l=buildList(),s=sigOf(l),apps=s!==sentSig?l:null;if(apps)sentSig=s;
   const send=()=>overlay.webContents.send('koi:show',{apps,settings:pub(),t:Date.now()});
   if(overlay.webContents.isLoading())overlay.webContents.once('did-finish-load',send);else send();
-  noNap();shown=true;overlay.show();overlay.focus();
+  noNap();shown=true;fanAt=Date.now();overlay.show();overlay.focus();
   // the background refresh (scan, ps, icons) waits until the bloom has settled, so it never competes with it
   setImmediate(()=>animateTray(true));clearTimeout(refreshT);refreshT=setTimeout(refresh,600);
 }
 // main-side close: the fan plays a short fold, then tells us to hide; a timer makes sure it really goes
 function hideOverlay(){
   if(!overlay||overlay.isDestroyed()||!shown)return;
-  shown=false;overlay.webContents.send('koi:close');
+  shown=false;fanAt=Date.now();overlay.webContents.send('koi:close');
   clearTimeout(hideT);hideT=setTimeout(()=>{if(!shown&&overlay&&!overlay.isDestroyed())overlay.hide()},260);napLater();
 }
-function hideNow(){shown=false;clearTimeout(hideT);if(overlay&&!overlay.isDestroyed())overlay.hide();napLater()}
+function hideNow(){shown=false;fanAt=Date.now();clearTimeout(hideT);if(overlay&&!overlay.isDestroyed())overlay.hide();napLater()}
 // App Nap: an idle menu-bar app gets napped by macOS (timers coalesced, lower priority). Koi holds a
 // "user-initiated activity" only from the first key of the chord, or the show, until 3 s after the fan closes.
 let napId=-1,napT=null,refreshT=null,warmAt=0;
@@ -172,7 +192,7 @@ function openTour(mode='tour',from=''){
   tour=new BrowserWindow({width:1280,height:800,minWidth:900,minHeight:600,titleBarStyle:'hiddenInset',backgroundColor:'#0d0c0a',show:false,
     webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,autoplayPolicy:'no-user-gesture-required'}});
   tour.once('ready-to-show',()=>tour.show());
-  tour.loadFile(path.join(__dirname,'renderer','app.html'),{query:{mode:mode==='new'?'new':'tour',v:VERSION,from:String(from||'')}});
+  loadUI(tour,'app.html',{query:{mode:mode==='new'?'new':'tour',v:VERSION,from:String(from||'')}});
   tour.on('closed',()=>{tour=null});
 }
 
@@ -308,7 +328,7 @@ function showPermCard(manual){
   permWin=new BrowserWindow({width:w,height:h,x:Math.round(d.x+d.width/2-w/2),y:d.y+6,frame:false,transparent:true,hasShadow:false,resizable:false,alwaysOnTop:true,skipTaskbar:true,focusable:true,fullscreenable:false,backgroundColor:'#00000000',show:false,
     webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false}});
   permWin.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true});permWin.setAlwaysOnTop(true,'screen-saver');
-  permWin.loadFile(path.join(__dirname,'renderer','perm.html'),{query:{theme:S.theme||'dark'}});
+  loadUI(permWin,'perm.html',{query:{theme:S.theme||'dark'}});
   permWin.once('ready-to-show',()=>{if(!permWin||permWin.isDestroyed())return;permWin.showInactive();pushPerm();scheduleRetryFast()});
   permWin.on('closed',()=>{permWin=null});
 }
@@ -344,7 +364,7 @@ function openSettings(pane){
   const sb=savedBounds();
   settingsWin=new BrowserWindow({...winOpts(940,700,BG()),minWidth:780,minHeight:560,...(sb||{})});
   settingsWin.once('ready-to-show',()=>settingsWin.show());
-  settingsWin.loadFile(path.join(__dirname,'renderer','settings.html'),{query:{theme:S.theme,v:VERSION,p:pane||''}});
+  loadUI(settingsWin,'settings.html',{query:{theme:S.theme,v:VERSION,p:pane||''}});
   let bt=null;const keep=()=>{clearTimeout(bt);bt=setTimeout(()=>{if(settingsWin&&!settingsWin.isDestroyed()&&!settingsWin.isMinimized()){S.hkBounds=settingsWin.getBounds();saveSoon()}},400)};
   settingsWin.on('resize',keep);settingsWin.on('move',keep);
   settingsWin.on('close',()=>{try{if(!settingsWin.isMinimized())S.hkBounds=settingsWin.getBounds();saveSoon()}catch(e){}});
@@ -352,9 +372,9 @@ function openSettings(pane){
 }
 function openAbout(){
   if(aboutWin&&!aboutWin.isDestroyed()){aboutWin.focus();return}
-  aboutWin=new BrowserWindow({...winOpts(560,620,BG()),resizable:false,minimizable:false,maximizable:false});
+  aboutWin=new BrowserWindow({...winOpts(560,760,BG()),useContentSize:true,resizable:false,minimizable:false,maximizable:false});
   aboutWin.once('ready-to-show',()=>aboutWin.show());
-  aboutWin.loadFile(path.join(__dirname,'renderer','about.html'),{query:{v:VERSION,theme:S.theme}});
+  loadUI(aboutWin,'about.html',{query:{v:VERSION,theme:S.theme}});
   aboutWin.on('closed',()=>{aboutWin=null});
 }
 // ---------- tray icon (blooming fan frames, one short bloom) + custom springy popover ----------
@@ -374,7 +394,7 @@ function makePopover(){
   popWin=new BrowserWindow({width:POPW,height:640,show:false,frame:false,transparent:true,hasShadow:false,resizable:false,movable:false,skipTaskbar:true,alwaysOnTop:true,fullscreenable:false,backgroundColor:'#00000000',
     webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false}});
   popWin.setAlwaysOnTop(true,'pop-up-menu');popWin.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true});
-  popWin.loadFile(path.join(__dirname,'renderer','popover.html'));
+  loadUI(popWin,'popover.html');
   popWin.on('blur',()=>{if(popShown)hidePopover()});
 }
 function showPopover(){
@@ -385,11 +405,40 @@ function showPopover(){
   popShown=true;animateTray(true);
   const send=()=>popWin.webContents.send('pop:show',{state:popState(),anchor:Math.round(b.x+b.width/2-x)-14});
   if(popWin.webContents.isLoading())popWin.webContents.once('did-finish-load',send);else send();
-  popWin.show();popWin.focus();
+  popWin.show();popWin.focus();Live.poke('panel');
   if(Date.now()-(updater.snapshot().lastCheck||0)>10*60000)updater.actions.quiet();   // a fresh look for updates when you look
 }
 function hidePopover(){if(!popShown)return;popShown=false;lastPopHide=Date.now();if(popWin&&!popWin.isDestroyed()){popWin.webContents.send('pop:hide');setTimeout(()=>{if(!popShown&&popWin&&!popWin.isDestroyed())popWin.hide()},190)}}
 function togglePopover(){if(popShown)hidePopover();else if(Date.now()-lastPopHide>220)showPopover()}
+
+// ---------- 2.4: live interface: when a window may reload onto a newer one ----------
+const liveStale=w=>!!(w&&!w.isDestroyed()&&Live.isStale(w));
+function liveSame(w,extra){try{const u=new URL(w.webContents.getURL());loadUI(w,decodeURIComponent(u.pathname.split('/').pop()),{query:{...Object.fromEntries(u.searchParams),...(extra||{})}})}catch(e){}}
+async function liveState(w){try{return await w.webContents.executeJavaScript('window.__liveState?window.__liveState():null',true)}catch(e){return null}}
+// true when every window is on the current interface or waits for its next open
+async function liveSweep(why,force){
+  let waiting=false;const quiet=Date.now()-fanAt>3000&&Date.now()-warmAt>3000;
+  if(liveStale(overlay)){if(force||(!shown&&!overlay.isVisible()&&quiet)){console.error('live ui: reloading the fan,',why);liveSame(overlay)}else waiting=true}
+  if(liveStale(swWin)){if(force||(!swShown&&!sw.isOpen()&&!swWin.isVisible())){console.error('live ui: reloading the switcher,',why);liveSame(swWin)}else waiting=true}
+  if(liveStale(popWin)){if(force||(!popShown&&!popWin.isVisible())){console.error('live ui: reloading the panel,',why);liveSame(popWin)}else waiting=true}
+  for(const w of [settingsWin,aboutWin]){
+    if(!liveStale(w))continue;
+    const s=await liveState(w);if(!liveStale(w))continue;
+    const hidden=!w.isVisible()||w.isMinimized();
+    if(force||(s&&!s.busy&&!(w===settingsWin&&recording)&&(hidden||s.idle>=LIVE_IDLE))){console.error('live ui: reloading',w===aboutWin?'About':'Hotkeys,',why);liveSame(w,s&&s.route&&s.route.pane?{p:String(s.route.pane)}:null)}
+    else waiting=true;
+  }
+  // the film, the cards and the update card: only when the interface went bad, else on their next open
+  if(force)for(const w of BrowserWindow.getAllWindows())if(liveStale(w))liveSame(w);
+  return !waiting;
+}
+function liveApply(why){
+  if(liveT)return;
+  const tick=async()=>{liveT=null;const done=await liveSweep(why,false).catch(()=>true);if(!done){liveT=setTimeout(tick,LIVE_POLL);liveT.unref&&liveT.unref()}};
+  liveT=setTimeout(tick,50);liveT.unref&&liveT.unref();
+}
+ipcMain.handle('liveui:state',()=>Live.info());
+ipcMain.handle('liveui:builtin',(_e,on)=>{const r=Live.useBuiltIn(!!on);if(r.changed)setTimeout(()=>liveSweep('chosen in About',true),30);return r});
 
 // ---------- IPC ----------
 ipcMain.on('koi:hide',()=>hideNow());                 // the fan finished folding
@@ -530,7 +579,7 @@ function makeSwitchWin(){
     webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}});
   swBoundsKey=[a.x,a.y,a.width,a.height].join();
   swWin.setAlwaysOnTop(true,'screen-saver');swWin.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true});
-  swWin.loadFile(path.join(__dirname,'renderer','switcher.html'));
+  loadUI(swWin,'switcher.html');
   swWin.on('closed',()=>{swWin=null;swShown=false});
   swWin.webContents.on('render-process-gone',()=>{try{swWin&&swWin.destroy()}catch(e){}swWin=null;if(sw&&sw.isOpen())sw.cancel()});
 }
@@ -584,7 +633,7 @@ function showSwCard(kind,manual){
   swCard=new BrowserWindow({width:w,height:h,x:Math.round(d.x+d.width/2-w/2),y:d.y+6,frame:false,transparent:true,hasShadow:false,resizable:false,alwaysOnTop:true,skipTaskbar:true,focusable:true,fullscreenable:false,backgroundColor:'#00000000',show:false,
     webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false}});
   swCard.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true});swCard.setAlwaysOnTop(true,'screen-saver');
-  swCard.loadFile(path.join(__dirname,'renderer','perm.html'),{query:{theme:S.theme||'dark',kind}});
+  loadUI(swCard,'perm.html',{query:{theme:S.theme||'dark',kind}});
   swCard.once('ready-to-show',()=>{if(!swCard||swCard.isDestroyed())return;swCard.showInactive();pushSwCard();swPoll()});
   swCard.on('closed',()=>{swCard=null;clearTimeout(swCardT);swCardT=null});
 }
@@ -640,7 +689,7 @@ app.whenReady().then(()=>{
   if(app.dock)app.dock.hide();
   loadFrames();tray=new Tray(trayFrames[6]);tray.setToolTip('Koi');
   tray.on('click',()=>togglePopover());tray.on('right-click',()=>togglePopover());
-  updater.start({app,version:()=>VERSION,settings:()=>S,setBadge,onState:()=>sendPop(),saveSkip:v=>{S.skipped=v;saveSoon()},beforeQuit:()=>{app.isQuitting=true;quitting=true;saveNow();stopHook();try{sw.stop()}catch(e){}}});
+  updater.start({app,loadUI,version:()=>VERSION,settings:()=>S,setBadge,onState:()=>sendPop(),saveSkip:v=>{S.skipped=v;saveSoon()},beforeQuit:()=>{app.isQuitting=true;quitting=true;saveNow();stopHook();try{sw.stop()}catch(e){}}});
   reg();makeOverlay();
   if(SW_OK){makeSwitchWin();setTimeout(swStart,700)}
   setTimeout(()=>prewarm().catch(e=>console.error('prewarm',e&&e.message)),1200);
@@ -649,12 +698,14 @@ app.whenReady().then(()=>{
   whatsNewGate();
   if(process.env.KOI_TEST)global.__koiTest={show:showOverlay,hide:hideOverlay,toggle,
     popover:async({theme}={})=>{if(theme){S.theme=theme}showPopover();await new Promise(r=>setTimeout(r,60));return popWin},hidePopover,
-    updateCard:s=>updater._preview(s),whatsNew:()=>whatsNewGate(),tourWin:()=>tour,closeCard:()=>updater.actions.close(),about:()=>{openAbout();return aboutWin},
+    updateCard:s=>updater._preview(s),whatsNew:()=>whatsNewGate(),tourWin:()=>tour,live:Live,liveSweep,wins:()=>({overlay,popWin,swWin,settingsWin,aboutWin}),settings:p=>{openSettings(p);return settingsWin},closeCard:()=>updater.actions.close(),about:()=>{openAbout();return aboutWin},
     setHotkeys:(sc,hk)=>{S.shortcut=sc;S.hotkeys=hk;reg()},warmN:()=>warmAt,state:()=>({S,catalog:catalog.length,icons:Object.keys(iconIdx).length,hookOk,chords:chords.length,retry:!!retryT,health,probe:!!probeT,evN}),
     sw:{core:sw,win:()=>swWin,card:()=>swCard,cardKind:()=>swCardKind,start:swStart},
     perm:{trust:v=>{trustTest=v},idle:v=>{idleTest=v},key:(t,k,now)=>onKey(t,k,now),fakeHook:()=>{hookLoaded=true;uio={starts:0,start(){this.starts++},stop(){}};return uio},probe:()=>{clearTimeout(probeT);probe()},shortcut:()=>crossCheck(),card:()=>permWin}};
 });
 app.on('second-instance',()=>showOverlay());
+// Hotkeys or About focused: ask for a new interface (at most once per 2 minutes); the fan and the switcher never ask
+app.on('browser-window-focus',(_e,w)=>{if(w&&(w===settingsWin||w===aboutWin))Live.poke('focused')});
 app.on('before-quit',()=>{quitting=true;saveNow()});
 app.on('will-quit',()=>{quitting=true;globalShortcut.unregisterAll();stopHook();try{sw.stop()}catch(e){}});
 app.on('window-all-closed',()=>{});

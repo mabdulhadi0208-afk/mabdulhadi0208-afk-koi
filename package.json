@@ -1,6 +1,6 @@
 {
   "name": "koi",
-  "version": "2.3.2",
+  "version": "2.4.0",
   "description": "Koi: a springy, fluid fan app switcher and Cmd+Tab window switcher for macOS",
   "main": "main.js",
   "author": "Koi",
@@ -22,6 +22,8 @@
       "preload.js",
       "updater.js",
       "switcher.js",
+      "liveui.js",
+      "uiapi.js",
       "renderer/**",
       "assets/**"
     ],

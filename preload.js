@@ -61,6 +61,10 @@ contextBridge.exposeInMainWorld('koiAPI',{
     action:a=>ipcRenderer.send('pop:action',a),
     size:h=>ipcRenderer.send('pop:size',h)
   },
+  live:{
+    state:()=>ipcRenderer.invoke('liveui:state'),
+    builtIn:on=>ipcRenderer.invoke('liveui:builtin',!!on)
+  },
   upd:{
     state:()=>ipcRenderer.invoke('upd:action','state'),
     onState:cb=>sub('upd:state',cb),

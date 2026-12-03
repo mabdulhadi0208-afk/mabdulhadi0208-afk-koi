@@ -572,15 +572,15 @@ const later=(ms,f)=>setTimeout(()=>{if(!cancel)f()},ms);
 const POOLS='<div class="pools"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i></div>';
 function gate(){S.film=true;F.style.display='block';bk.style.transition='none';bk.style.opacity=1;scene.innerHTML=POOLS+'<div class="brand"><div class="mk">'+logo(150)+'</div><p style="animation:none;opacity:1;font-size:18px;margin-top:4px">The Koi '+esc(KMM)+' film</p><div class="btns" style="animation:none;opacity:1"><button class="pr" id="g1">Play with sound</button><button id="g0">Play without sound</button></div></div>';$('#g1').onclick=()=>playFilm(true);$('#g0').onclick=()=>playFilm(false)}
 
-const KV=(()=>{const q=new URLSearchParams(location.search).get('v');if(q)return q;const v='__KOI_VERSION__';return v.indexOf('__')===0?'2.3.2':v})();
+const KV=(()=>{const q=new URLSearchParams(location.search).get('v');if(q)return q;const v='__KOI_VERSION__';return v.indexOf('__')===0?'2.4.0':v})();
 const KMM=String(KV).split('.').slice(0,2).join('.');if($('#heye'))$('#heye').textContent='Koi '+KMM;
 const FROM=(new URLSearchParams(location.search).get('from')||'').replace(/[^0-9a-z.\-]/gi,'').slice(0,20);
 // What's new: only this version's changes
-const WN_TAG='Signed and notarized: Koi opens without a warning, and its permissions stay put.';
+const WN_TAG='Live screens: new looks and fixes reach Koi the moment they are made, with no restart.';
 const WHATS_NEW=[
- ['01','Signed and notarized','Koi is now signed and notarized by its developer, so macOS opens it without warnings and permissions stay granted across updates.','#1f6b52'],
- ['02','Grant them once more','Allow Koi in Accessibility, Input Monitoring and Screen Recording once more after this update, and from now on they stick.','#1f6b52'],
- ['03','A seal on the update card','The card shows Signed next to Verified when your copy is signed by its developer, read from Koi\'s own signature.','#1f6b52']];
+ ['01','Live interface updates','Koi\'s screens now update on their own within minutes, with no download, no restart and no permission to grant again.','#1f6b52'],
+ ['02','Never mid-flick','A new interface waits while the fan, the switcher or a recording is open, and swaps in quietly once you are done.','#1f6b52'],
+ ['03','Checked, with a way back','Each one is verified before it runs and falls back by itself if it misbehaves. About shows which one you are on, with Use the built-in interface.','#1f6b52']];
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 // 2.3: the camera. Every scene starts a touch close and settles back, once (no loop); words rise one by one
 function push(ms=6500){if(RM())return;try{scene.animate([{transform:'scale(1.045)'},{transform:'scale(1)'}],{duration:ms*FS,easing:'cubic-bezier(.2,.6,.2,1)'})}catch(e){}}
@@ -669,7 +669,7 @@ async function tutorial(){
  scene.innerHTML=MK('hk');await sleep(4200);
  say('10','Every window, one Tab away','Tap Command Tab to jump back to the app you used last. Keep holding and every window appears: previews slide with each Tab, and the one you let go on zooms toward you.');
  key('\u2318 Tab',3600);scene.innerHTML=MK('sw');await sleep(4800);
- say('11','Updates itself, signed','Koi is signed and notarized by its developer, so every update keeps your permissions. It checks quietly, shows Download, Check, Restart, and one click swaps it in.');
+ say('11','Updates itself, signed and live','Koi is signed and notarized, so every update keeps your permissions. New screens arrive live within minutes, no restart; bigger updates show Download, Check, Restart.');
  scene.innerHTML=MK('up');await sleep(4200);
  say('12','Every shortcut, and a backup','Press ? in the panel to see every key Koi knows. Export your settings and app hotkeys to a file, and import them on any Mac.');
  key('?',1400);scene.innerHTML=MK('keys');await sleep(4400);

@@ -1,0 +1,87 @@
+name: Live UI
+# Live UI updates (liveui.js): a push to main that changes only the interface (renderer/ and assets/sounds) packs it as
+# ui-<n>.zip plus manifest.json (n = this workflow's run number, sha256, size, minShell = UI_API from uiapi.js,
+# appVersion, the file list) and publishes both on the rolling prerelease `ui-live`. Running apps pick it up within
+# 10 minutes (or at once when they are focused) and switch over when the window is idle. The prerelease is never marked
+# Latest: the app updater reads releases/latest. Full releases stay in release.yml.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'renderer/**'
+      - 'assets/sounds/**'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: live-ui
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Unit tests for live UI (manifests, zip, the base check, a fake ui-live release)
+        run: node test/liveui.js
+      - name: Pack the interface (only if everything since the release users run is interface)
+        id: pack
+        run: |
+          set +e
+          node tools/liveui-pack.js "$GITHUB_RUN_NUMBER" out --base-check
+          code=$?
+          set -e
+          if [ "$code" = 3 ]; then
+            echo "publish=no" >> "$GITHUB_OUTPUT"
+            echo "::notice::No live interface this time; it ships with the next full release."
+            exit 0
+          fi
+          [ "$code" = 0 ] || exit "$code"
+          echo "publish=yes" >> "$GITHUB_OUTPUT"
+          cat out/manifest.json
+      - name: Publish on the ui-live prerelease (never Latest)
+        if: steps.pack.outputs.publish == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          R="$GITHUB_REPOSITORY"; N="$GITHUB_RUN_NUMBER"
+          if ! gh api "repos/$R/releases/tags/ui-live" >/dev/null 2>&1; then
+            gh release create ui-live --repo "$R" --prerelease --latest=false --target "$GITHUB_SHA" --title "Live interface" \
+              --notes "Interface bundles for live UI updates. The app downloads these on its own; this is not an app release."
+          fi
+          # a newer bundle may already be there (runs can finish out of order): never put an older manifest back
+          if curl -sfL -o cur.json "https://github.com/$R/releases/download/ui-live/manifest.json"; then
+            C=$(node -e "try { console.log(require('./cur.json').n | 0) } catch { console.log(0) }")
+            if [ "$C" -ge "$N" ]; then echo "::notice::ui-live already has interface $C; not publishing $N"; exit 0; fi
+          fi
+          # the zip first, then the manifest that points at it, so a manifest never names a zip that is not there yet
+          gh release upload ui-live "out/ui-$N.zip" --repo "$R" --clobber
+          gh release upload ui-live out/manifest.json --repo "$R" --clobber
+          gh release edit ui-live --repo "$R" --prerelease --latest=false
+          # keep the three newest zips
+          gh api "repos/$R/releases/tags/ui-live" --jq '.assets[] | select(.name | test("^ui-[0-9]+\\.zip$")) | .name' \
+            | sort -t- -k2 -n -r | tail -n +4 | while read -r old; do
+              gh release delete-asset ui-live "$old" --repo "$R" -y || true
+            done
+      - name: Check what apps will read
+        if: steps.pack.outputs.publish == 'yes'
+        run: |
+          set -e
+          R="$GITHUB_REPOSITORY"; N="$GITHUB_RUN_NUMBER"
+          for i in $(seq 1 10); do
+            curl -sfL -o got.json "https://github.com/$R/releases/download/ui-live/manifest.json" && node -e "process.exit(require('./got.json').n >= $N ? 0 : 1)" && break
+            sleep 6
+          done
+          node -e "const m = require('./got.json'); if (m.n < $N) { console.log('::error::manifest.json says n ' + m.n + ', not $N'); process.exit(1); } console.log('ui-live manifest n', m.n, 'minShell', m.minShell, 'for', m.appVersion)"
+          M=$(node -e "console.log(require('./got.json').n)")
+          curl -sfL -o got.zip "https://github.com/$R/releases/download/ui-live/ui-$M.zip"
+          node -e "const c = require('crypto'), m = require('./got.json'); const b = require('fs').readFileSync('got.zip'); const h = c.createHash('sha256').update(b).digest('hex'); if (h !== m.sha256 || b.length !== m.size) { console.log('::error::the published zip does not match its manifest'); process.exit(1); } console.log('zip matches its sha256 and size')"
+          L=$(curl -sI -o /dev/null -w '%{redirect_url}' "https://github.com/$R/releases/latest")
+          case "$L" in */tag/ui-live) echo "::error::ui-live became Latest"; exit 1;; *) echo "releases/latest -> $L";; esac

@@ -40,3 +40,30 @@ version, updater zip made from the stapled app) and uploads `koi-mac-<arch>`. A 
 exist (zips first, then DMGs). A rejection, or no answer after the last stage, fails the release with Apple's log. No `CSC_LINK`: the self-signed `KOI_CERT_P12` path, else ad-hoc. The updater never checks signatures (version and
 size guard the install), so ad-hoc copies update to signed ones; the update card's Signed seal reads Koi's own signature.
 
+
+Live UI updates (2.4): every window's page ships like a website deploy, the moment it is pushed, with no build, no Apple
+notarization and no restart. How a UI-only change ships: change files under `renderer/` (or `assets/sounds/`) and push to
+`main`, with NO version bump. `.github/workflows/live-ui.yml` runs `test/liveui.js`, packs the interface with
+`tools/liveui-pack.js` (`ui-<n>.zip` plus `manifest.json`: n = the run number, sha256, size, minShell, appVersion, files;
+`__KOI_VERSION__` is written into app.html as release.yml does) and uploads the zip, then the manifest, to the rolling
+prerelease `ui-live` (never Latest: the updater reads releases/latest; release.yml skips a push whose version is already
+tagged). It only publishes when everything changed since the tag `v<version>` is interface, tests, tools, docs or
+workflows (`--base-check`); if main.js, preload.js, updater.js, switcher.js, liveui.js, uiapi.js, native/, build/ or
+package.json changed too, or the version is not released yet, it waits for the next full release. The standing rules
+above (WHATS_NEW, the tutorial STEPS, the koi.html artifact) apply to full releases only: a live push does not rewrite
+What is new, but if it changes renderer/app.html, still copy it to koi.html. Never live: main.js, preload.js, updater.js,
+switcher.js, the tray frames, native/koi-switch.swift and anything that is not an interface file type
+(`liveui.js` `safeEntry`). Bump `UI_API` in `uiapi.js` whenever the preload's calls or events change, or what main
+answers on them changes in a way the pages rely on, and update `PRELOAD_SHA256` (`sha256sum preload.js`); `test/liveui.js`
+fails until you do, and a bundle with a higher minShell only goes to apps that have the new preload. App side:
+`liveui.js` (manifest with If-None-Match, size + sha256 + exact file list + CRC, atomic unpack to `userData/ui/<n>`, the
+last 2 kept) and the "live interface" blocks in main.js; every page loads through `loadUI` (the update card too). It asks
+5 s after the fan first loads, every 10 minutes (unref'd), and when the panel, Hotkeys or About is opened or focused (at
+most once per 2 minutes); never as the fan opens. Apply rule: the fan, the switcher and the panel reload while hidden
+(never while open, nor within 3 s of the fan opening or closing; the fan gets its settings and apps again on every load);
+Hotkeys and About reload when hidden, or after 60 s without input, never while a hotkey is being recorded or something is
+typed, and Hotkeys comes back on its pane; the film, the permission cards and the update card take it on their next open.
+Safety: a load that fails, crashes or throws an uncaught error in its first 10 s is a strike, two mark the bundle bad
+(`userData/ui/live.json`) and every window reloads on the built-in interface. About shows "Interface n (live)", Use the
+built-in interface (and back) and the privacy line. No network in tests or dev runs: only an unpackaged build reads
+`KOI_LIVEUI_BASE`, `KOI_LIVEUI_IDLE_MS`, `KOI_LIVEUI_POLL_MS`; `test/liveui.js` and `test/liveui-e2e.js` are in `npm test`.
